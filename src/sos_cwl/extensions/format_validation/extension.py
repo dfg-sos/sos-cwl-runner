@@ -18,9 +18,9 @@ from cwltool.process import shortname
 from sos_cwl.core.cwl_helpers import default_resolve, iter_files
 from sos_cwl.core.extension import Extension, JobContext, LintResult, Verdict
 
-from . import fields
 from .client import FormatServiceClient, Mode, Transfer, ValidationStatus
 from .files import secondary_refs, to_ref
+from .metadata import expected_metadata
 from .policy import Check, Phase, Policy, Reaction, describe
 
 _logger = logging.getLogger("cwltool")
@@ -155,7 +155,7 @@ class FormatValidationExtension(Extension):
                 continue
             ref = to_ref(f, resolve)
             secondaries = secondary_refs(f, resolve)
-            metadata = fields.expected_metadata(port) if self.policy.mode != Mode.BASIC else None
+            metadata = expected_metadata(port) if self.policy.mode != Mode.BASIC else None
             t_start = time.perf_counter_ns()
             result = self.client.validate(
                 ref,

@@ -102,7 +102,7 @@ MATRIX = [
     ("d_shapefile_to_vector.cwl", "jobs/d.yml", 0, 0, 0, 0),  # multi-file Shapefile, subclass accepted
     ("e_unannotated.cwl", None, 0, 0, 0, 0),  # E
     ("g_unsupported_format.cwl", None, 0, 0, 0, 0),  # G: UNCERTAIN, only a warning by default
-    ("h_invalid_metadata.cwl", "jobs/b.yml", 0, 0, 1, 1),  # H: sos: fields are only sent (and rejected) beyond basic
+    ("h_invalid_metadata.cwl", "jobs/b.yml", 0, 0, 1, 1),  # H: metadata is only sent (and rejected) beyond basic
     ("i_input.cwl", "jobs/i1.yml", 0, 1, 1, 1),  # I1: workflow input with the wrong extension
     ("i_input.cwl", "jobs/i2.yml", 0, 0, 1, 1),  # I2: workflow input, right extension, wrong content
     ("i_input.cwl", "jobs/j.yml", 0, 0, 1, 1),  # J: GeoTIFF truncated in its header

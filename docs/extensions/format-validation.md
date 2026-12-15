@@ -24,7 +24,8 @@ the service image). The runner needs no changes for that: map the new format IDs
 Formats come from the standalone EO formats ontology published at
 [dfg-sos.github.io/ontologies](https://dfg-sos.github.io/ontologies/) (namespace
 `https://dfg-sos.github.io/ontologies/eo-formats#`, readable names like `GeoTIFF`, `Shapefile`,
-`Vector`). The `sos:` extension fields are documented there as well. Workflows declare it like this:
+`Vector`). The extension fields `eo:crs` and `eo:geometryType` are documented there as well. Workflows
+declare it like this:
 ```yaml
 $namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}
 $schemas: [https://dfg-sos.github.io/ontologies/eo-formats.owl]
@@ -73,15 +74,18 @@ Semantics:
 - **What a failure does.** A failed pre-check marks the step `permanentFail` without running it. A
   failed post-check fails the step after it ran.
 - **Service rejections.** A format the service cannot validate counts as `UNCERTAIN`
-  (`--format-uncertain`). Invalid `sos:` metadata (e.g. `sos:expectedGeometryType` on a raster, or an
+  (`--format-uncertain`). Invalid metadata fields (e.g. `eo:geometryType` on a raster, or an
   unknown CRS) counts as an error (`--format-service-error`), because the workflow annotation is wrong.
 - **Not checked.** Cached steps (`--cachedir` hits) and ExpressionTools.
-- **`metadata` and `content` mode extensions.** Ports can declare the CRS and geometry type the file must have:
+- **`metadata` and `content` mode extensions.** Ports can declare the CRS and geometry type the file must have,
+  with the fields of the EO vocabulary (since eo-formats 2.0.0):
   ```yaml
-  $namespaces: {sos: "https://dfg-sos.github.io/ontologies/cwl#"}
+  $namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}
   outputs:
-    roads: {type: File, format: eo:GeoJSON, sos:expectedCRS: "EPSG:4326", sos:expectedGeometryType: LineString}
+    roads: {type: File, format: eo:GeoJSON, eo:crs: "EPSG:4326", eo:geometryType: LineString}
   ```
+  The fields they replace, `sos:expectedCRS` and `sos:expectedGeometryType` of the retired vocabulary
+  `https://dfg-sos.github.io/ontologies/cwl#`, are ignored.
 
 ### Run trace records
 With `--trace` (see [the run trace](../trace.md)) this extension adds:
@@ -138,7 +142,7 @@ Fixtures in `tests/format_validation/fixtures/`:
 | E | unannotated ports are skipped |
 | F | the official online EDAM (EO formats are unknown there), linter |
 | G | output labelled with a format the service cannot validate (`eo:WKB`): `UNCERTAIN` |
-| H | invalid `sos:` annotation (`expectedGeometryType` on a GeoTIFF): rejected in metadata and content mode |
+| H | invalid metadata annotation (`eo:geometryType` on a GeoTIFF): rejected in metadata and content mode |
 | I1 / I2 | workflow input labelled GeoTIFF: GeoJSON named `.geojson` (fails in basic mode) or `.tif` (only in metadata and content); stops before the step runs |
 | J | GeoTIFF truncated at 64 bytes as workflow input: fails in metadata and content mode |
 | K | GeoTIFF truncated inside its pixel data as workflow input: the header is intact, so it fails only in content mode |

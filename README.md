@@ -26,7 +26,7 @@ All are off by default.
 | `format-validation` | connected ports have compatible formats | validate the real files of each step with the [SOS File Format Service](https://github.com/dfg-sos/file-format-service) | [format-validation.md](docs/extensions/format-validation.md) |
 | `resource-demand` | parametric dependency annotations are valid; shown as Big O | log the annotated demand and the measured inputs of each job | [resource-demand.md](docs/extensions/resource-demand.md) |
 
-The extension fields (`sos:expectedCRS`, `rd:complexityVariables`, `rd:ramDemand`, ...) and the
+The extension fields (`eo:crs`, `rd:complexityVariables`, `rd:ramDemand`, ...) and the
 vocabularies they refer to are defined at [dfg-sos.github.io/ontologies](https://dfg-sos.github.io/ontologies/).
 
 ## Documentation

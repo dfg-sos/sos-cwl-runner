@@ -10,23 +10,16 @@
   xmlns:rd="https://dfg-sos.github.io/ontologies/resource-demand#"
 >
   <owl:Ontology rdf:about="https://dfg-sos.github.io/ontologies/eo-formats">
-    <owl:versionInfo>1.4.0</owl:versionInfo>
-    <owl:versionIRI rdf:resource="https://dfg-sos.github.io/ontologies/releases/eo-formats/1.4.0/eo-formats.owl"/>
-    <owl:priorVersion rdf:resource="https://dfg-sos.github.io/ontologies/releases/eo-formats/1.3.0/eo-formats.owl"/>
-    <owl:imports rdf:resource="https://dfg-sos.github.io/ontologies/releases/cwl/1.0.0/cwl.owl"/>
-    <owl:imports rdf:resource="https://dfg-sos.github.io/ontologies/releases/resource-demand/1.5.0/resource-demand.owl"/>
+    <owl:versionInfo>2.0.0</owl:versionInfo>
+    <owl:versionIRI rdf:resource="https://dfg-sos.github.io/ontologies/releases/eo-formats/2.0.0/eo-formats.owl"/>
+    <owl:priorVersion rdf:resource="https://dfg-sos.github.io/ontologies/releases/eo-formats/1.4.0/eo-formats.owl"/>
+    <owl:imports rdf:resource="https://dfg-sos.github.io/ontologies/releases/resource-demand/1.7.0/resource-demand.owl"/>
     <dcterms:title>SOS Earth Observation vocabulary</dcterms:title>
-    <dcterms:description>Earth Observation / GIS vocabulary. File formats: a taxonomy of EO file formats (GeoTIFF, COG, Shapefile, GeoJSON, ...) under the abstract classes Raster and Vector; format compatibility follows rdfs:subClassOf. File metadata: the fields sos:expectedCRS and sos:expectedGeometryType, defined in the imported cwl vocabulary. Measures: quantities of raster and vector files (pixel count, feature count, ...) that a runner probes from an input file, for use as complexity variables (rd:complexityVariables of the imported resource-demand vocabulary); each states with rd:appliesToFormat which formats it can be taken from, with rd:defaultProbe the CWL tool that takes it (a released version from https://dfg-sos.github.io/parametric-dependency-probes/), and with rd:defaultAggregation how its values over an array of files are combined. Declare in a CWL document with $namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}.</dcterms:description>
+    <dcterms:description>Earth Observation / GIS vocabulary. File formats: a taxonomy of EO file formats (GeoTIFF, COG, Shapefile, GeoJSON, ...) under the abstract classes Raster and Vector; format compatibility follows rdfs:subClassOf. File metadata: the fields eo:crs and eo:geometryType of a CWL File port, which state the coordinate reference system and the geometry type its file must have (since 2.0.0; they replace sos:expectedCRS and sos:expectedGeometryType of the retired cwl vocabulary). Measures: quantities of raster and vector files (pixel count, feature count, ...) that a runner probes from an input file, for use as complexity variables (rd:complexityVariables of the imported resource-demand vocabulary); each states with rd:appliesToFormat which formats it can be taken from, with rd:defaultProbe the CWL tool that takes it (a released version from https://dfg-sos.github.io/parametric-dependency-probes/), and with rd:defaultAggregation how its values over an array of files are combined. Declare in a CWL document with $namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}.</dcterms:description>
     <dcterms:license rdf:resource="https://creativecommons.org/licenses/by/4.0/"/>
     <dcterms:publisher>DFG project SOS</dcterms:publisher>
     <rdfs:seeAlso rdf:resource="https://github.com/dfg-sos/ontologies"/>
   </owl:Ontology>
-  <owl:AnnotationProperty rdf:about="https://dfg-sos.github.io/ontologies/eo-formats#appliesToFormat">
-    <rdfs:label>applies to format</rdfs:label>
-    <rdfs:comment>Deprecated: use rd:appliesToFormat.</rdfs:comment>
-    <rdfs:seeAlso rdf:resource="https://dfg-sos.github.io/ontologies/resource-demand#appliesToFormat"/>
-    <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
-  </owl:AnnotationProperty>
   <owl:AnnotationProperty rdf:about="https://dfg-sos.github.io/ontologies/eo-formats#documentation">
     <rdfs:label>documentation</rdfs:label>
     <rdfs:comment>Link to the specification or documentation of the format.</rdfs:comment>
@@ -39,12 +32,16 @@
     <rdfs:label>media type</rdfs:label>
     <rdfs:comment>Media type (MIME type) of the format.</rdfs:comment>
   </owl:AnnotationProperty>
-  <owl:AnnotationProperty rdf:about="https://dfg-sos.github.io/ontologies/eo-formats#readsContent">
-    <rdfs:label>reads content</rdfs:label>
-    <rdfs:comment>Deprecated: use rd:readsContent.</rdfs:comment>
-    <rdfs:seeAlso rdf:resource="https://dfg-sos.github.io/ontologies/resource-demand#readsContent"/>
-    <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
-  </owl:AnnotationProperty>
+  <owl:DatatypeProperty rdf:about="https://dfg-sos.github.io/ontologies/eo-formats#crs">
+    <rdfs:label>CRS</rdfs:label>
+    <rdfs:comment>Coordinate reference system the file on this CWL File port must use, as a string understood by pyproj, e.g. "EPSG:4326". Example: outputs: {roads: {type: File, format: eo:GeoJSON, eo:crs: "EPSG:4326"}}. Replaces sos:expectedCRS (https://dfg-sos.github.io/ontologies/cwl#expectedCRS) of the retired cwl vocabulary.</rdfs:comment>
+    <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+  </owl:DatatypeProperty>
+  <owl:DatatypeProperty rdf:about="https://dfg-sos.github.io/ontologies/eo-formats#geometryType">
+    <rdfs:label>geometry type</rdfs:label>
+    <rdfs:comment>Geometry type the features of a vector file on this CWL File port must have, as a GeoJSON geometry type (e.g. "Point", "LineString", "MultiPolygon"; single and multi variants are treated as compatible). For vector formats only; raster formats have no geometry type. Example: outputs: {roads: {type: File, format: eo:GeoPackage, eo:geometryType: LineString}}. Replaces sos:expectedGeometryType (https://dfg-sos.github.io/ontologies/cwl#expectedGeometryType) of the retired cwl vocabulary.</rdfs:comment>
+    <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+  </owl:DatatypeProperty>
   <owl:Class rdf:about="https://dfg-sos.github.io/ontologies/eo-formats#BandCount">
     <rdfs:label>Band count</rdfs:label>
     <rdfs:subClassOf rdf:resource="https://dfg-sos.github.io/ontologies/resource-demand#Measure"/>

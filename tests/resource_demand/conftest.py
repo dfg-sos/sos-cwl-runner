@@ -19,7 +19,7 @@ from sos_cwl.extensions.resource_demand.vocabulary import RD, RD_VERSION, SHAPES
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = Path(__file__).resolve().parent / "cwl"
 VOCABULARIES = Path(__file__).resolve().parent / "vocabularies"
-EO_FORMATS = VOCABULARIES / "eo-formats.owl"  # eo-formats 1.4.0, the domain vocabulary of the examples
+EO_FORMATS = VOCABULARIES / "eo-formats.owl"  # eo-formats 2.0.0, the domain vocabulary of the examples
 RD_OWL = VOCABULARIES / "resource-demand" / RD_VERSION / "resource-demand.owl"  # the release loaded by default
 RD_SHAPES = RD_OWL.with_name(SHAPES)
 

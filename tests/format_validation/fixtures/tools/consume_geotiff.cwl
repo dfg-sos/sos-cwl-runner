@@ -1,5 +1,5 @@
 cwlVersion: v1.2
-$namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#", sos: "https://dfg-sos.github.io/ontologies/cwl#"}
+$namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}
 $schemas: [https://dfg-sos.github.io/ontologies/eo-formats.owl]
 class: CommandLineTool
 baseCommand: [wc, -c]
