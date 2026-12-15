@@ -7,7 +7,7 @@ next to the input schema. `sos-cwl-lint` validates the annotation with SHACL aga
 
 ## Annotation
 ```yaml
-$schemas: [https://dfg-sos.github.io/ontologies/releases/eo-formats/1.4.0/eo-formats.owl]
+$schemas: [https://dfg-sos.github.io/ontologies/releases/eo-formats/2.0.0/eo-formats.owl]
 $namespaces:
   eo:  "https://dfg-sos.github.io/ontologies/eo-formats#"
   rd:  "https://dfg-sos.github.io/ontologies/resource-demand#"
