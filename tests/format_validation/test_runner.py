@@ -94,11 +94,15 @@ def test_pre_check_failure_skips_command(tmp_path):
     assert by_type(records, "job") == []
 
 
-def test_metadata_mode_sends_extension_fields(tmp_path):
-    _, route, _ = run(tmp_path, "--format-validation-mode", "metadata", str(CWL / "produce.cwl"))
+@pytest.mark.parametrize(
+    "tool, metadata",
+    [("produce.cwl", {"crs": "EPSG:4326"}), ("produce_sos.cwl", None)],  # eo:crs; retired sos:expectedCRS: ignored
+)
+def test_metadata_mode_sends_extension_fields(tmp_path, tool, metadata):
+    _, route, _ = run(tmp_path, "--format-validation-mode", "metadata", str(CWL / tool))
     request = route.calls.last.request
     assert request.url.path == "/api/v1/validate/metadata/local"  # host files are sent by path
-    assert json.loads(request.content)["expected_metadata"] == {"crs": "EPSG:4326"}
+    assert json.loads(request.content).get("expected_metadata") == metadata
 
 
 def test_unannotated_ports_are_skipped(tmp_path):

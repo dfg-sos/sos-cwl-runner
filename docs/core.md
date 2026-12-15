@@ -60,9 +60,9 @@ The records and the logs themselves: [trace.md](trace.md).
 - **Files:** `File.path` in the bound inputs is the staged path, which for container jobs is the path
   inside the container; `JobContext.resolve(location)` returns the host path via
   `j.pathmapper.mapper(location).resolved`. Collected outputs have `file://` locations on the host and
-  the `format` the tool declares. Namespaced fields on ports (e.g. `sos:expectedCRS`) are kept in
+  the `format` the tool declares. Namespaced fields on ports (e.g. `eo:crs`) are kept in
   `tool["inputs"]` / `tool["outputs"]`, keyed by the expanded IRI
-  (`https://dfg-sos.github.io/ontologies/cwl#expectedCRS`).
+  (`https://dfg-sos.github.io/ontologies/eo-formats#crs`).
 - **Container jobs** (`DockerCommandLineJob`) go through the same hooks. The `job` duration covers the
   whole `docker run`, including container start-up and, the first time, the image pull. A Docker or
   Podman daemon runs the container outside the process tree that is sampled, so for those jobs

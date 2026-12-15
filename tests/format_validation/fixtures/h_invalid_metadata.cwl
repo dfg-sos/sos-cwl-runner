@@ -1,8 +1,8 @@
-# Fixture H: a GeoTIFF output annotated with sos:expectedGeometryType, which raster formats do not support.
+# Fixture H: a GeoTIFF output annotated with eo:geometryType, which raster formats do not support.
 # In metadata and content mode the service rejects the request (400) -> error: fails by default, a warning with
 # --format-service-error warn. Basic mode sends no metadata and passes.
 cwlVersion: v1.2
-$namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#", sos: "https://dfg-sos.github.io/ontologies/cwl#"}
+$namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}
 $schemas: [https://dfg-sos.github.io/ontologies/eo-formats.owl]
 class: CommandLineTool
 baseCommand: cp
@@ -12,5 +12,5 @@ outputs:
   raster:
     type: File
     format: eo:GeoTIFF
-    sos:expectedGeometryType: Point
+    eo:geometryType: Point
     outputBinding: {glob: out.tif}

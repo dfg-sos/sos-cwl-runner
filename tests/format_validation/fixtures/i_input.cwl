@@ -3,7 +3,7 @@
 # I1 (roads.geojson) in basic mode, I2 (GeoJSON content named .tif) and J (header truncated) in metadata and content,
 # K (pixel data truncated) only in content.
 cwlVersion: v1.2
-$namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#", sos: "https://dfg-sos.github.io/ontologies/cwl#"}
+$namespaces: {eo: "https://dfg-sos.github.io/ontologies/eo-formats#"}
 $schemas: [https://dfg-sos.github.io/ontologies/eo-formats.owl]
 class: Workflow
 inputs:
