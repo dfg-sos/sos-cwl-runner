@@ -3,7 +3,9 @@
 An extension subclasses `Extension` and overrides what it needs. The core calls, per run:
 
     add_arguments(group)                 while building cwltool's argument parser
-    configure(args)                      after parsing; set up clients, policies, ...
+    requested(args)                      after parsing: whether its own flags turn it on
+    apply_defaults(args)                 if not, but a requested extension `requires` it: turn on, other flags kept
+    configure(args)                      then; set up clients, policies, ...
     on_tool(tool)                        for every CommandLineTool cwltool constructs (load time)
     before_job(ctx) -> Verdict           for every job, before its command runs
     after_job(ctx, outputs) -> Verdict   for every job, after its command ran; outputs are
@@ -15,6 +17,8 @@ and, for `sos-cwl-lint`, `add_lint_arguments(group)` and `lint(document, args)`.
 
 The core creates one argument group per extension, titled `title` (or `name`), and passes it to both
 `add_arguments` and `add_lint_arguments`.
+
+`Extensions` holds the extensions of a run, each after those it `requires`, in the order the core calls them.
 
 `Verdict.fail(...)` from `before_job` ends the step `permanentFail` without running its command;
 from `after_job` it fails the step after the command ran. A hook that raises fails the step the same way (logged
@@ -28,10 +32,12 @@ an extension adds its own observations of a job with `ctx.record(...)`, or `with
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+import logging
+from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from enum import StrEnum
+from graphlib import TopologicalSorter
 from importlib.metadata import entry_points
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -42,6 +48,8 @@ if TYPE_CHECKING:
     from cwltool.job import JobBase
 
     from .trace import TraceWriter
+
+_logger = logging.getLogger("cwltool")
 
 EXTENSION_ENTRY_POINTS = "sos_cwl.extensions"  # where installed extensions register their class (see pyproject.toml)
 
@@ -141,11 +149,7 @@ class LintResult:
 class Extension:
     name: ClassVar[str]  # short id, used in `--extension` and the run trace
     title: ClassVar[str] = ""  # argument group title (default: `name`)
-
-    @classmethod
-    def load_installed(cls) -> list[Extension]:
-        """One instance of every installed extension (see `EXTENSION_ENTRY_POINTS`), in entry point name order."""
-        return [ep.load()() for ep in sorted(entry_points(group=EXTENSION_ENTRY_POINTS), key=lambda ep: ep.name)]
+    requires: ClassVar[tuple[str, ...]] = ()  # names of the extensions it needs; turned on with it
 
     @property
     def group_title(self) -> str:
@@ -154,6 +158,15 @@ class Extension:
     # ---- runtime
     def add_arguments(self, group: argparse._ArgumentGroup) -> None:
         """Add this extension's flags to its group of cwltool's parser (prefix them, e.g. `--format-...`)."""
+
+    def requested(self, args: argparse.Namespace) -> bool:
+        """Whether its own flags turn it on."""
+        return False
+
+    def apply_defaults(self, args: argparse.Namespace) -> None:
+        """Turn on, as a requested extension requires it: set only the flag that turns it on in `args`, so the
+        user's other settings of it stay."""
+        raise UsageError("turn it on with its own flags")
 
     def configure(self, args: argparse.Namespace) -> None:
         """Set up from the parsed arguments; raise `UsageError` for an invalid combination."""
@@ -181,3 +194,42 @@ class Extension:
 
     def lint(self, document: str, args: argparse.Namespace) -> LintResult:
         return LintResult()
+
+
+class Extensions(tuple[Extension, ...]):
+    """The extensions of a run, each after those it requires."""
+
+    def __new__(cls, extensions: Iterable[Extension] = ()) -> Extensions:
+        """`extensions`, each after those it requires; raises `graphlib.CycleError` for a cycle."""
+        by_name = {ext.name: ext for ext in extensions}
+        graph = {ext.name: [name for name in ext.requires if name in by_name] for ext in by_name.values()}
+        return super().__new__(cls, (by_name[name] for name in TopologicalSorter(graph).static_order()))
+
+    @classmethod
+    def installed(cls) -> Extensions:
+        """One instance of every installed extension (see `EXTENSION_ENTRY_POINTS`), sorted by entry point name,
+        then each after those it requires."""
+        return cls(ep.load()() for ep in sorted(entry_points(group=EXTENSION_ENTRY_POINTS), key=lambda ep: ep.name))
+
+    def resolve_dependencies(self, args: argparse.Namespace) -> None:
+        """Turn on what the requested extensions require, transitively (`apply_defaults`)."""
+        by_name = {ext.name: ext for ext in self}
+        turned_on = [ext for ext in self if ext.requested(args)]
+        for ext in turned_on:  # grows while iterating
+            for name in ext.requires:
+                if name not in by_name:
+                    raise UsageError(f"{ext.name} needs {name}, which is not installed")
+                required = by_name[name]
+                if required in turned_on:
+                    continue
+                try:
+                    required.apply_defaults(args)
+                except UsageError as exc:
+                    raise UsageError(f"{ext.name} needs {name}: {exc}") from exc
+                turned_on.append(required)
+                _logger.info("%s turns on %s", ext.name, name)
+
+    @property
+    def active(self) -> list[Extension]:
+        """Those that get the job hooks; asked per job, as an extension may become active while loading tools."""
+        return [ext for ext in self if ext.active]

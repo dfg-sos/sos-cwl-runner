@@ -7,11 +7,11 @@ import logging
 import sys
 from collections.abc import Sequence
 
-from ..extension import Extension, Severity
+from ..extension import Extension, Extensions, Severity
 
 
 def main(argv: Sequence[str] | None = None, extensions: Sequence[Extension] | None = None) -> int:
-    extensions = Extension.load_installed() if extensions is None else list(extensions)
+    extensions = Extensions.installed() if extensions is None else Extensions(extensions)
     names = [ext.name for ext in extensions]
     parser = argparse.ArgumentParser(prog="sos-cwl-lint", description=__doc__)
     parser.add_argument("documents", nargs="+", help="CWL tools or workflows")

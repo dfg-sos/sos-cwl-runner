@@ -12,7 +12,7 @@ See docs/core.md for why these hook points (and no fork of cwltool) suffice.
 
 from __future__ import annotations
 
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,7 +23,7 @@ from cwltool.job import JobBase
 from cwltool.process import shortname
 from cwltool.workflow import default_make_tool
 
-from .extension import Extension, JobContext
+from .extension import Extensions, JobContext
 from .hooks import JobHooks
 from .trace import JobTrace, MemorySampler, TraceWriter
 
@@ -32,7 +32,7 @@ from .trace import JobTrace, MemorySampler, TraceWriter
 class Runtime:
     """Shared state for one cwltool run."""
 
-    extensions: Sequence[Extension]
+    extensions: Extensions
     trace: TraceWriter
     memory_sampler: MemorySampler | None  # with --trace
 
@@ -64,12 +64,6 @@ class Runtime:
             return tool
         return default_make_tool(toolpath_object, loadingContext)
 
-    # ---- per job, called by ExtensibleCommandLineTool
-    @property
-    def active_extensions(self) -> list[Extension]:
-        """Those that get the job hooks; asked per job, as an extension may become active while loading tools."""
-        return [e for e in self.extensions if e.active]
-
 
 class ExtensibleCommandLineTool(CommandLineTool):
     def __init__(self, toolpath_object: Any, loadingContext: LoadingContext, runtime: Runtime) -> None:
@@ -96,7 +90,7 @@ class ExtensibleCommandLineTool(CommandLineTool):
                 JobTrace.attach(
                     ctx, runtimeContext, self.runtime.trace_dir, self.runtime.logs_dir, self.runtime.memory_sampler
                 )
-            extensions = self.runtime.active_extensions
+            extensions = self.runtime.extensions.active
             if extensions:
                 hooks = JobHooks(ctx, extensions)
                 if hooks.call_before_job().failed:

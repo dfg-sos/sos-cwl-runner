@@ -15,6 +15,7 @@ The core finds installed extensions there and never imports them itself. An exte
 | Hook | When |
 |---|---|
 | `add_arguments(group)`, `configure(args)` | building and parsing cwltool's arguments; the core creates the group, titled `title` (or `name`), and records its arguments in the trace; prefix the flags with the name (`--format-...`); `configure` raises `UsageError` for invalid combinations |
+| `requested(args)`, `apply_defaults(args)` | after parsing, before any `configure`: whether its own flags turn it on; if not, but a requested extension requires it, set the flag that turns it on (see [below](#dependencies)) |
 | `on_tool(tool)` | every CommandLineTool cwltool constructs (load time) |
 | `before_job(ctx) -> Verdict` | before a job's command; `Verdict.fail(...)` ends the step `permanentFail` without running it |
 | `after_job(ctx, outputs) -> Verdict` | after its command ran, with its outputs, or `None` if collecting them failed (e.g. a killed command left none; the step fails anyway); `Verdict.fail(...)` fails the step |
@@ -24,6 +25,15 @@ The core finds installed extensions there and never imports them itself. An exte
 
 `active` is `False` in the base class: an extension turns it on itself, best by a flag that defaults to off, as
 the extensions here do (`--format-validation off`, `--resource-demand off`).
+
+## Dependencies
+An extension names the extensions it needs in `requires` (`requires = ("job-trace",)`). They still do not import
+each other: what they share goes through the core (e.g. `JobContext.measured`). When an extension is
+`requested`, the core turns on what it requires, transitively, by calling their `apply_defaults(args)` (logged:
+`resource-demand turns on job-trace`), before it calls any `configure`. `apply_defaults` sets only the flag that
+turns the extension on, so settings the user gave it stay; the `run` record shows the arguments as turned on. The
+base class raises `UsageError`: an extension that can be required overrides it. The core calls the extensions'
+`configure` and hooks in dependency order, each after those it requires.
 
 ## `JobContext`
 The job hooks get `ctx`, one [`JobContext`](../src/sos_cwl/core/extension.py) per job:

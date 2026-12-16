@@ -75,6 +75,9 @@ class ResourceDemandExtension(Extension):
             "value is null. Needs --resource-demand log.",
         )
 
+    def requested(self, args: argparse.Namespace) -> bool:
+        return args.resource_demand == Mode.LOG
+
     def configure(self, args: argparse.Namespace) -> None:
         self.mode = args.resource_demand
         if self.mode == Mode.LOG and not args.trace:

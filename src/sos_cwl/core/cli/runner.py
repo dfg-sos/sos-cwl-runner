@@ -1,7 +1,8 @@
 """`sos-cwl-runner`: unmodified cwltool with the hooks of all installed extensions.
 
 Extensions are found through the entry point group `sos_cwl.extensions` (see pyproject.toml), so
-the core does not import them. Every cwltool flag works as usual; each extension adds its own.
+the core does not import them. Every cwltool flag works as usual; each extension adds its own. A requested extension
+turns on those it requires.
 """
 
 from __future__ import annotations
@@ -18,12 +19,12 @@ import cwltool.main
 from cwltool.argparser import arg_parser
 from cwltool.context import LoadingContext
 
-from ..extension import Extension, UsageError
+from ..extension import Extension, Extensions, UsageError
 from ..runtime import Runtime
 from ..trace import MemorySampler, RunTrace, TraceWriter
 
 
-def parse_args(argv: Sequence[str], extensions: Sequence[Extension]) -> tuple[argparse.Namespace, list[str]]:
+def parse_args(argv: Sequence[str], extensions: Extensions) -> tuple[argparse.Namespace, list[str]]:
     """cwltool's arguments plus the core's and every extension's group, configured; also the destinations of the
     core's and the extensions' arguments, for the run record."""
     parser = arg_parser()
@@ -51,6 +52,10 @@ def parse_args(argv: Sequence[str], extensions: Sequence[Extension]) -> tuple[ar
         if not args.cidfile_dir:
             args.cidfile_dir = os.getcwd()
         del args.record_container_id
+    try:
+        extensions.resolve_dependencies(args)
+    except UsageError as exc:
+        parser.error(str(exc))
     for ext in extensions:
         try:
             ext.configure(args)
@@ -60,7 +65,7 @@ def parse_args(argv: Sequence[str], extensions: Sequence[Extension]) -> tuple[ar
 
 
 def main(argv: Sequence[str] | None = None, extensions: Sequence[Extension] | None = None) -> int:
-    extensions = Extension.load_installed() if extensions is None else list(extensions)
+    extensions = Extensions.installed() if extensions is None else Extensions(extensions)
     args, recorded = parse_args(sys.argv[1:] if argv is None else argv, extensions)
     run = RunTrace.collect(extensions, arguments={dest: getattr(args, dest) for dest in recorded})
     trace = TraceWriter(args.trace, args.run_id)
