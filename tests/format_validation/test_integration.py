@@ -68,7 +68,7 @@ def run(tmp_path, *argv):
     """Run the format-aware runner; returns (exit code, check records of the run trace)."""
     log = tmp_path / "t.jsonl"
     rc = runner_main(
-        ["--quiet", "--outdir", str(tmp_path / "out"), "--format-service-url", SERVICE] + ["--trace", str(log), *argv]
+        ["--quiet", "--outdir", str(tmp_path / "out"), "--format-service-url", SERVICE, "--trace-file", str(log), *argv]
     )
     checks = [r for r in map(json.loads, log.read_text().splitlines()) if r["record"] == "check"]
     return rc, checks
@@ -196,7 +196,7 @@ def test_trace_records(tmp_path):
             SERVICE,
             "--format-validation",
             "warn",
-            "--trace",
+            "--trace-file",
             str(log),
             *args("a_relabel.cwl", "jobs/a2.yml"),
         ]
@@ -260,7 +260,7 @@ def test_container_jobs_are_checked(tmp_path):
     files = args("a_relabel_docker.cwl", "jobs/a2.yml")
     common = ["--quiet", "--outdir", str(tmp_path / "out"), "--format-service-url", SERVICE]
     log = tmp_path / "t.jsonl"
-    assert runner_main([*common, "--format-validation", "warn", "--trace", str(log), *files]) == 0
+    assert runner_main([*common, "--format-validation", "warn", "--trace-file", str(log), *files]) == 0
     records = [json.loads(line) for line in log.read_text().splitlines()]
     checks = [(r["step"], r["phase"], r["result"]) for r in records if r["record"] == "check"]
     assert checks == [("relabel", "post", "SUCCESS"), ("consume", "pre", "SUCCESS")]
@@ -296,7 +296,7 @@ def test_local_transfer_on_shared_storage(tmp_path, mode):
                 "local",
                 "--format-validation-mode",
                 mode,  # basic transfers no files; metadata/content read them in place
-                "--trace",
+                "--trace-file",
                 str(log),
                 *args("d_shapefile_to_vector.cwl"),
                 str(job),

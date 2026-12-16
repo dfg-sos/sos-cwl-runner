@@ -1,7 +1,8 @@
 # The run trace
-`sos-cwl-runner --trace FILE.jsonl` appends a trace of the run, for analysing it afterwards: one JSON
-object per line, each with `record` and `run_id` (`--run-id`, default random). Several runs can append
-to the same file; their records stay apart by `run_id`. Records of one run join on `run_id`, `step` (the
+`sos-cwl-runner --trace` writes a trace of the run, for analysing it afterwards, to
+`<workflow>-<YYYYmmdd-HHMMSS>.jsonl` in the current directory; `--trace-file FILE.jsonl` appends it to that file
+instead. One JSON object per line, each with `record` and `run_id` (`--run-id`, default random). Several runs can
+append to the same file; their records stay apart by `run_id`. Records of one run join on `run_id`, `step` (the
 workflow step id) and `job` (cwltool's unique job name, `_2`, `_3`… for scatter elements).
 
 ## Records

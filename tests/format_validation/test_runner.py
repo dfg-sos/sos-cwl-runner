@@ -34,7 +34,7 @@ def run(tmp_path, *argv, status="FAILURE"):
                 str(tmp_path / "out"),
                 "--format-service-url",
                 SERVICE,
-                "--trace",
+                "--trace-file",
                 str(log),
                 *argv,
             ]

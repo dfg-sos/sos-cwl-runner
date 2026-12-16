@@ -84,7 +84,7 @@ def run(tmp_path, *argv):
             "--no-container",
             "--outdir",
             str(tmp_path / "out"),
-            "--trace",
+            "--trace-file",
             str(trace),
             "--resource-demand",
             "log",

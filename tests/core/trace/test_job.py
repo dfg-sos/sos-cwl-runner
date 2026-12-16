@@ -22,7 +22,7 @@ def run_allocate(tmp_path, mib, code=0):
     trace = tmp_path / "t.jsonl"
     job = tmp_path / "job.json"
     job.write_text(json.dumps({"mib": mib, "code": code}))
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(trace)]
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(trace)]
     rc = runner.main([*args, str(CWL / "allocate.cwl"), str(job)], extensions=[])
     [record] = [r for r in map(json.loads, trace.read_text().splitlines()) if r["record"] == "job"]
     return rc, record
@@ -93,7 +93,8 @@ def test_each_job_logs_the_streams_its_tool_does_not_declare(tmp_path, parallel)
     job = tmp_path / "job.json"
     job.write_text(json.dumps({"texts": ["a", "b"], "text": "c"}))
     trace = tmp_path / "t.jsonl"
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(trace), "--run-id", "r1"]
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(trace)]
+    args += ["--run-id", "r1"]
     args += ["--parallel"] if parallel else []
     assert runner.main([*args, str(CWL / "talk-wf.cwl"), str(job)], extensions=[]) == 0
     # each `job` record names its logs, relative to the trace's directory; null where the tool declares the stream
@@ -119,6 +120,6 @@ def test_each_job_logs_the_streams_its_tool_does_not_declare(tmp_path, parallel)
 
 def test_trace_and_log_dir_exclude_each_other(tmp_path, capsys):
     with pytest.raises(SystemExit) as exc:
-        runner.main(["--trace", str(tmp_path / "t.jsonl"), "--log-dir", str(tmp_path), str(CWL / "talk.cwl")])
+        runner.main(["--trace-file", str(tmp_path / "t.jsonl"), "--log-dir", str(tmp_path), str(CWL / "talk.cwl")])
     assert exc.value.code == 2
     assert "does not work with --log-dir" in capsys.readouterr().err

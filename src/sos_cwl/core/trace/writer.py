@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import json
 import os
@@ -10,6 +11,7 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 
 def now_ns() -> int:
@@ -20,6 +22,19 @@ def duration_ms(t_start: int, t_end: int) -> float:
     return (t_end - t_start) / 1e6
 
 
+def default_trace_file(workflow: str | None) -> str:
+    """`<workflow stem>-<YYYYmmdd-HHMMSS>.jsonl`, in the current directory."""
+    stem = Path(urlparse(workflow or "").path).stem or "run"
+    return f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+
+
+class _TraceFile(argparse.Action):
+    """`--trace-file FILE` turns on `--trace` too."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, *_: Any) -> None:
+        namespace.trace, namespace.trace_file = True, values
+
+
 class TraceWriter:
     """Appends records to the trace file; with path=None all writes are no-ops.
 
@@ -27,6 +42,34 @@ class TraceWriter:
     concurrent runs appending to the same file, do not interleave (on a local file system, not on NFS). Every
     record gets the `run_id`, so the records of several runs in one file stay apart.
     """
+
+    @staticmethod
+    def add_arguments(group: argparse._ArgumentGroup) -> None:
+        """`--trace`, `--trace-file` (sets `trace` too) and `--run-id`."""
+        group.add_argument(
+            "--trace",
+            action="store_true",
+            help="Append a trace of the run to <workflow>-<YYYYmmdd-HHMMSS>.jsonl in the current directory: "
+            "environment, arguments, how each job ran (durations, exit code, peak memory), hook durations and the "
+            "extensions' observations (one JSON object per line). What a job writes to a stdout or stderr its tool "
+            "does not declare goes to FILE.logs/<run id>/<job>/ (not with --log-dir).",
+        )
+        group.add_argument(
+            "--trace-file",
+            action=_TraceFile,
+            metavar="FILE.jsonl",
+            help="Append the trace to this file instead (turns on --trace); runs appending to one file stay apart by "
+            "their run id.",
+        )
+        group.add_argument("--run-id", default=None, help="Run id written to every trace record (default: random).")
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> TraceWriter:
+        """To the file of `--trace-file`; with `--trace` alone to `<workflow stem>-<YYYYmmdd-HHMMSS>.jsonl` in the
+        current directory; without either, writing nothing."""
+        if not args.trace:
+            return cls(None)  # every write a no-op
+        return cls(args.trace_file or default_trace_file(args.workflow), args.run_id)
 
     def __init__(self, path: str | None, run_id: str | None = None):
         self.run_id = run_id or uuid.uuid4().hex

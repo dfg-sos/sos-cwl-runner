@@ -7,14 +7,15 @@ of each run for analysing it afterwards.
 ```sh
 uv sync
 uv run sos-cwl-runner workflow.cwl job.yml                         # plain cwltool
-uv run sos-cwl-runner --trace run.jsonl workflow.cwl job.yml       # also: how each job ran, its logs
+uv run sos-cwl-runner --trace workflow.cwl job.yml                 # also: how each job ran, its logs
 uv run sos-cwl-runner --format-validation fail workflow.cwl job.yml   # validate each step's files (needs the service)
 uv run sos-cwl-lint workflow.cwl                                   # design-time checks
 ```
 - `sos-cwl-runner` accepts every cwltool flag, plus each extension's flags; without them it behaves like
   plain cwltool. `uv run sos-cwl-runner --help` lists the extensions' flags.
-- `--trace FILE.jsonl` appends one JSON record per run, job and hook; what a job writes to stdout and
-  stderr goes to `FILE.logs/` next to it. See [the run trace](docs/trace.md).
+- `--trace` writes one JSON record per run, job and hook to `<workflow>-<YYYYmmdd-HHMMSS>.jsonl`
+  (`--trace-file FILE.jsonl` to append to a file of your choice); what a job writes to stdout and stderr goes to
+  `FILE.logs/` next to it. See [the run trace](docs/trace.md).
 - `sos-cwl-lint` runs the design-time checks of all extensions (`--extension NAME` for some); exit code 1
   on errors (`--strict`: also on warnings).
 

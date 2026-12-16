@@ -27,7 +27,7 @@ def run(tmp_path, document, job, *argv, log=True):
     log_path = tmp_path / "t.jsonl"
     args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out")]
     if log:
-        args += ["--trace", str(log_path), "--resource-demand", "log"]
+        args += ["--trace-file", str(log_path), "--resource-demand", "log"]
     rc = runner.main(
         [*args, *argv, str(EXAMPLES / document), str(EXAMPLES / "jobs" / job)], extensions=[ResourceDemandExtension()]
     )
@@ -87,7 +87,7 @@ class Rejecting(Extension):
 def test_no_variables_are_kept_of_a_job_that_never_ran(tmp_path):
     """Another extension rejected it after its variables were measured: no after_job, no record, nothing kept."""
     ext = ResourceDemandExtension()
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(tmp_path / "t.jsonl")]
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(tmp_path / "t.jsonl")]
     args += ["--resource-demand", "log", str(EXAMPLES / "concat.cwl"), str(EXAMPLES / "jobs" / "concat.yml")]
     assert runner.main(args, extensions=[ext, Rejecting()]) == 1
     gc.collect()  # cwltool's job and the core's wrappers refer to each other

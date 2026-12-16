@@ -93,7 +93,7 @@ Probes are checked against their [contract](#probes) by loading them. Malformed 
 
 ## Run time: `demand` records
 ```sh
-uv run sos-cwl-runner --trace run.jsonl --resource-demand log tests/resource_demand/cwl/concat.cwl tests/resource_demand/cwl/jobs/concat.yml
+uv run sos-cwl-runner --trace-file run.jsonl --resource-demand log tests/resource_demand/cwl/concat.cwl tests/resource_demand/cwl/jobs/concat.yml
 ```
 - `--resource-demand log` (needs `--trace`) adds a `demand` record per job of an annotated tool, after its
   command ran (also when it failed or was killed);

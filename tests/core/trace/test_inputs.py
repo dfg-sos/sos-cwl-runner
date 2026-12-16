@@ -11,7 +11,7 @@ GEOTIFF = "https://dfg-sos.github.io/ontologies/eo-formats#GeoTIFF"
 
 def jobs(tmp_path, document, job):
     trace = tmp_path / "t.jsonl"
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(trace)]
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(trace)]
     assert runner.main([*args, str(INPUTS / document), str(INPUTS / job)], extensions=[]) == 0
     return [r for r in map(json.loads, trace.read_text().splitlines()) if r["record"] == "job"]
 

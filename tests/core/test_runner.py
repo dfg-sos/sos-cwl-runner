@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from graphlib import CycleError
 from importlib.metadata import distribution, entry_points, version
 from pathlib import Path
@@ -99,7 +100,7 @@ def run(tmp_path, *extensions, argv=(), trace=True):
     trace_path = tmp_path / "t.jsonl"
     args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out")]
     if trace:
-        args += ["--trace", str(trace_path)]
+        args += ["--trace-file", str(trace_path)]
     rc = runner.main([*args, *argv, *WF], extensions=list(extensions))
     return rc, read_trace(trace_path) if trace else []
 
@@ -194,7 +195,7 @@ def test_after_job_without_outputs_when_collecting_fails(tmp_path):
     """A killed command left no output: after_job still runs, with None, and sees what was measured."""
     ext = Recorder()
     trace = tmp_path / "t.jsonl"
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(trace)]
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(trace)]
     rc = runner.main([*args, str(CWL / "killed.cwl")], extensions=[ext])
     assert rc == 1
     [(_, outputs)] = ext.hooks("after")
@@ -258,7 +259,8 @@ def test_trace_records_the_run(tmp_path):
     assert run_record["extensions"] == ["recorder"]
     # the core records the arguments of its own and of every extension's group, nothing of cwltool's
     assert run_record["arguments"] == {
-        "trace": str(tmp_path / "t.jsonl"),
+        "trace": True,
+        "trace_file": str(tmp_path / "t.jsonl"),
         "run_id": "r1",
         "recorder_level": "low",
     }
@@ -277,6 +279,14 @@ def test_trace_records_the_run(tmp_path):
     seen = [(r["step"], r["inputs"]) for r in of(records, "seen")]
     assert seen == [("produce", ["text"]), ("consume", ["file"])]
     assert all(r["job"] for r in of(records, "seen"))
+
+
+def test_trace_without_a_file_goes_to_one_named_after_the_workflow(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert runner.main(["--quiet", "--no-container", "--outdir", "out", "--trace", *WF], extensions=[]) == 0
+    (trace,) = tmp_path.glob("wf-*.jsonl")
+    assert re.fullmatch(r"wf-\d{8}-\d{6}\.jsonl", trace.name)
+    assert of(read_trace(trace), "run")[0]["arguments"] == {"trace": True, "trace_file": None, "run_id": None}
 
 
 def test_cached_jobs_are_traced_and_skip_hooks(tmp_path):

@@ -29,16 +29,8 @@ def parse_args(argv: Sequence[str], extensions: Extensions) -> tuple[argparse.Na
     core's and the extensions' arguments, for the run record."""
     parser = arg_parser()
     parser.prog = Path(sys.argv[0]).name if sys.argv and sys.argv[0] else "sos-cwl-runner"
-    core = parser.add_argument_group("SOS runner")
-    core.add_argument(
-        "--trace",
-        metavar="FILE.jsonl",
-        default=None,
-        help="Append a trace of the run: environment, arguments, how each job ran (durations, exit code, peak "
-        "memory), hook durations and the extensions' observations (one JSON object per line). What a job writes to "
-        "a stdout or stderr its tool does not declare goes to FILE.logs/<run id>/<job>/ (not with --log-dir).",
-    )
-    core.add_argument("--run-id", default=None, help="Run id written to every trace record (default: random).")
+    core = parser.add_argument_group("run trace")
+    TraceWriter.add_arguments(core)
     groups = [core]
     for ext in extensions:
         groups.append(parser.add_argument_group(ext.group_title))
@@ -68,7 +60,7 @@ def main(argv: Sequence[str] | None = None, extensions: Sequence[Extension] | No
     extensions = Extensions.installed() if extensions is None else Extensions(extensions)
     args, recorded = parse_args(sys.argv[1:] if argv is None else argv, extensions)
     run = RunTrace.collect(extensions, arguments={dest: getattr(args, dest) for dest in recorded})
-    trace = TraceWriter(args.trace, args.run_id)
+    trace = TraceWriter.from_args(args)
     trace.write("run", **asdict(run))  # first, so every run in a trace says what it was started with
     with contextlib.ExitStack() as cleanup:  # closes in reverse: the memory sampler, every extension, the trace
         cleanup.callback(trace.close)
