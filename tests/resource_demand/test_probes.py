@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from sos_cwl.core.cli import lint, runner
+from sos_cwl.extensions.job_trace import JobTraceExtension
 from sos_cwl.extensions.resource_demand import ResourceDemandExtension, probes
 
 from .conftest import EO_FORMATS, EXAMPLES
@@ -92,7 +93,7 @@ def run(tmp_path, *argv):
             str(EXAMPLES / "cloud-mask.cwl"),
             str(EXAMPLES / "jobs" / "cloud-mask.yml"),
         ],
-        extensions=[ResourceDemandExtension()],
+        extensions=[ResourceDemandExtension(), JobTraceExtension()],
     )
     [demand] = [r for r in map(json.loads, trace.read_text().splitlines()) if r["record"] == "demand"]
     return rc, demand["variables"]

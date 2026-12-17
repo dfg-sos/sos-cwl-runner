@@ -21,6 +21,7 @@ sos-cwl-lint = "sos_cwl.core.cli.lint:main"
 # Extensions: the core finds them here and never imports them itself.
 [project.entry-points."sos_cwl.extensions"]
 format-validation = "sos_cwl.extensions.format_validation:FormatValidationExtension"
+job-trace = "sos_cwl.extensions.job_trace:JobTraceExtension"
 resource-demand = "sos_cwl.extensions.resource_demand:ResourceDemandExtension"
 
 [dependency-groups]

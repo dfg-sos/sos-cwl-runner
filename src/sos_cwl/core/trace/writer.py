@@ -50,9 +50,7 @@ class TraceWriter:
             "--trace",
             action="store_true",
             help="Append a trace of the run to <workflow>-<YYYYmmdd-HHMMSS>.jsonl in the current directory: "
-            "environment, arguments, how each job ran (durations, exit code, peak memory), hook durations and the "
-            "extensions' observations (one JSON object per line). What a job writes to a stdout or stderr its tool "
-            "does not declare goes to FILE.logs/<run id>/<job>/ (not with --log-dir).",
+            "environment, arguments, hook durations and the extensions' observations, one JSON object per line.",
         )
         group.add_argument(
             "--trace-file",
@@ -79,6 +77,18 @@ class TraceWriter:
     @property
     def enabled(self) -> bool:
         return self._fd is not None
+
+    @property
+    def directory(self) -> Path:
+        """The trace's directory; records name files relative to it."""
+        assert self.path is not None
+        return self.path.parent
+
+    def job_dir(self, job: str) -> Path:
+        """Where the files of `job` go, relative to `directory`: `FILE.logs/<run_id>/<job>/`. A directory per run, as
+        runs appending to the same trace have jobs of the same names."""
+        assert self.path is not None
+        return Path(self.path.with_suffix(".logs").name, self.run_id, job)
 
     def write(self, record_type: str, **fields: Any) -> None:
         if self._fd is None:

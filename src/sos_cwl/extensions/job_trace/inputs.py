@@ -8,8 +8,8 @@ from typing import Any
 
 from cwltool.process import shortname
 
-from ..cwl_helpers import CWLPortType, type_kind, type_name
-from ..extension import JobContext
+from sos_cwl.core.cwl_helpers import CWLPortType, type_kind, type_name
+from sos_cwl.core.extension import JobContext
 
 VALUES = ("int", "long", "float", "double", "string", "enum", "boolean")  # recorded as they are
 

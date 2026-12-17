@@ -21,7 +21,7 @@ from cwltool.context import LoadingContext
 
 from ..extension import Extension, Extensions, UsageError
 from ..runtime import Runtime
-from ..trace import MemorySampler, RunTrace, TraceWriter
+from ..trace import RunTrace, TraceWriter
 
 
 def parse_args(argv: Sequence[str], extensions: Extensions) -> tuple[argparse.Namespace, list[str]]:
@@ -37,8 +37,6 @@ def parse_args(argv: Sequence[str], extensions: Extensions) -> tuple[argparse.Na
         ext.add_arguments(groups[-1])
     addl = [x for x in os.environ.get("CWLTOOL_OPTIONS", "").split(" ") if x]
     args = parser.parse_args(addl + list(argv))
-    if args.trace and args.log_dir:  # cwltool would copy each job's logs onto themselves
-        parser.error("--trace writes the jobs' logs next to the trace; it does not work with --log-dir")
     # What cwltool.main.main does after parsing; it skips that when given parsed `args`.
     if args.record_container_id:
         if not args.cidfile_dir:
@@ -62,13 +60,11 @@ def main(argv: Sequence[str] | None = None, extensions: Sequence[Extension] | No
     run = RunTrace.collect(extensions, arguments={dest: getattr(args, dest) for dest in recorded})
     trace = TraceWriter.from_args(args)
     trace.write("run", **asdict(run))  # first, so every run in a trace says what it was started with
-    with contextlib.ExitStack() as cleanup:  # closes in reverse: the memory sampler, every extension, the trace
+    with contextlib.ExitStack() as cleanup:  # closes in reverse: every extension, then the trace
         cleanup.callback(trace.close)
         for ext in extensions:
             cleanup.callback(ext.close)
-        sample_memory = trace.enabled and sys.platform == "linux"  # elsewhere peak_memory_bytes is null
-        memory_sampler = cleanup.enter_context(MemorySampler()) if sample_memory else None
-        runtime = Runtime(extensions, trace, memory_sampler)
+        runtime = Runtime(extensions, trace)
         loading_context = LoadingContext(vars(args))
         loading_context.construct_tool_object = runtime.make_tool
         return cwltool.main.main(args=args, loadingContext=loading_context)

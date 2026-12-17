@@ -7,23 +7,24 @@ of each run for analysing it afterwards.
 ```sh
 uv sync
 uv run sos-cwl-runner workflow.cwl job.yml                         # plain cwltool
-uv run sos-cwl-runner --trace workflow.cwl job.yml                 # also: how each job ran, its logs
+uv run sos-cwl-runner --job-trace workflow.cwl job.yml             # also: a trace of how each job ran
 uv run sos-cwl-runner --format-validation fail workflow.cwl job.yml   # validate each step's files (needs the service)
 uv run sos-cwl-lint workflow.cwl                                   # design-time checks
 ```
 - `sos-cwl-runner` accepts every cwltool flag, plus each extension's flags; without them it behaves like
   plain cwltool. `uv run sos-cwl-runner --help` lists the extensions' flags.
-- `--trace` writes one JSON record per run, job and hook to `<workflow>-<YYYYmmdd-HHMMSS>.jsonl`
-  (`--trace-file FILE.jsonl` to append to a file of your choice); what a job writes to stdout and stderr goes to
-  `FILE.logs/` next to it. See [the run trace](docs/trace.md).
+- `--trace` writes one JSON record per run, hook and extension observation to
+  `<workflow>-<YYYYmmdd-HHMMSS>.jsonl` (`--trace-file FILE.jsonl` to append to a file of your choice). See
+  [the run trace](docs/trace.md).
 - `sos-cwl-lint` runs the design-time checks of all extensions (`--extension NAME` for some); exit code 1
   on errors (`--strict`: also on warnings).
 
 ## Extensions
-All are off by default.
+All are off by default; an extension turns on those it requires (resource-demand: job-trace).
 
 | Extension | Design time (`sos-cwl-lint`) | Run time (`sos-cwl-runner`) | Docs |
 |---|---|---|---|
+| `job-trace` | – | a `job` record per job: durations, exit code, peak memory, inputs; with `--job-trace-logs` its stdout and stderr | [job-trace.md](docs/extensions/job-trace.md) |
 | `format-validation` | connected ports have compatible formats | validate the real files of each step with the [SOS File Format Service](https://github.com/dfg-sos/file-format-service) | [format-validation.md](docs/extensions/format-validation.md) |
 | `resource-demand` | parametric dependency annotations are valid; shown as Big O | log the annotated demand and the measured inputs of each job | [resource-demand.md](docs/extensions/resource-demand.md) |
 

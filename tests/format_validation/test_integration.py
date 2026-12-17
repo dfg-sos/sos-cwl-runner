@@ -35,6 +35,7 @@ from sos_cwl.core.cli import lint as core_lint
 from sos_cwl.core.cli import runner as core_runner
 from sos_cwl.extensions.format_validation import FormatValidationExtension, lint
 from sos_cwl.extensions.format_validation.client import FormatServiceClient
+from sos_cwl.extensions.job_trace import JobTraceExtension
 
 pytestmark = pytest.mark.integration
 
@@ -43,7 +44,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 def runner_main(argv):
     """The runner with this extension only, validating (`--format-validation fail`) unless `argv` says otherwise."""
-    return core_runner.main(["--format-validation", "fail", *argv], extensions=[FormatValidationExtension()])
+    extensions = [FormatValidationExtension(), JobTraceExtension()]
+    return core_runner.main(["--format-validation", "fail", *argv], extensions=extensions)
 
 
 SERVICE = os.environ.get("SOS_FFS_URL", "http://localhost:8000")
@@ -198,6 +200,7 @@ def test_trace_records(tmp_path):
             "warn",
             "--trace-file",
             str(log),
+            "--job-trace",
             *args("a_relabel.cwl", "jobs/a2.yml"),
         ]
     )
@@ -260,7 +263,7 @@ def test_container_jobs_are_checked(tmp_path):
     files = args("a_relabel_docker.cwl", "jobs/a2.yml")
     common = ["--quiet", "--outdir", str(tmp_path / "out"), "--format-service-url", SERVICE]
     log = tmp_path / "t.jsonl"
-    assert runner_main([*common, "--format-validation", "warn", "--trace-file", str(log), *files]) == 0
+    assert runner_main([*common, "--format-validation", "warn", "--trace-file", str(log), "--job-trace", *files]) == 0
     records = [json.loads(line) for line in log.read_text().splitlines()]
     checks = [(r["step"], r["phase"], r["result"]) for r in records if r["record"] == "check"]
     assert checks == [("relabel", "post", "SUCCESS"), ("consume", "pre", "SUCCESS")]

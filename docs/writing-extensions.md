@@ -6,7 +6,7 @@ need and register the class in your distribution's `pyproject.toml`:
 my-extension = "my_package:MyExtension"
 ```
 The core finds installed extensions there and never imports them itself. An extension imports only
-`sos_cwl.core`, never another extension (checked by
+`sos_cwl.core` and the extensions it [requires](#dependencies) (checked by
 [`tests/core/test_layering.py`](../tests/core/test_layering.py)). The extensions in
 [`src/sos_cwl/extensions/`](../src/sos_cwl/extensions/) are examples.
 
@@ -27,10 +27,11 @@ The core finds installed extensions there and never imports them itself. An exte
 the extensions here do (`--format-validation off`, `--resource-demand off`).
 
 ## Dependencies
-An extension names the extensions it needs in `requires` (`requires = ("job-trace",)`). They still do not import
-each other: what they share goes through the core (e.g. `JobContext.measured`). When an extension is
-`requested`, the core turns on what it requires, transitively, by calling their `apply_defaults(args)` (logged:
-`resource-demand turns on job-trace`), before it calls any `configure`. `apply_defaults` sets only the flag that
+An extension names the extension classes it needs in `requires` (`requires = (JobTraceExtension,)`) and gets
+their instances with `self.dependency(JobTraceExtension)`, typed, to use what they offer (resource-demand:
+`self.dependency(JobTraceExtension).measured(ctx)`). When an extension is `requested`, the core turns on what it
+requires, transitively, by calling their `apply_defaults(args)` (logged: `resource-demand turns on job-trace`), and
+gives it their instances, before it calls any `configure`. `apply_defaults` sets only the flag that
 turns the extension on, so settings the user gave it stay; the `run` record shows the arguments as turned on. The
 base class raises `UsageError`: an extension that can be required overrides it. The core calls the extensions'
 `configure` and hooks in dependency order, each after those it requires.
@@ -39,11 +40,10 @@ base class raises `UsageError`: an extension that can be required overrides it. 
 The job hooks get `ctx`, one [`JobContext`](../src/sos_cwl/core/extension.py) per job:
 - `step`, `name` (the job's), `tool`, `inputs` (the bound input values by port), `resolve(location)` for
   the host path of a staged file;
-- `measured` (`CommandMeasurement`: exit code, command time, peak memory), from `after_job` on and only
-  with `--trace`; `None` otherwise;
 - `record(kind, **fields)` adds an observation of the job to the [run trace](trace.md) (a no-op without
   `--trace`); `with ctx.timed(kind, **fields) as rec:` one with the duration of the `with` body (`rec`
-  takes more fields).
+  takes more fields); `trace_job_dir` is where files of the job go, relative to the trace's directory `trace_dir`
+  (with `--trace`).
 
 It compares and hashes by identity, so an extension can key what it keeps of a job on it.
 

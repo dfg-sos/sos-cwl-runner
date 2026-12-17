@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from sos_cwl.core.trace import MemorySampler, memory
+from sos_cwl.extensions.job_trace import memory
+from sos_cwl.extensions.job_trace.memory import MemorySampler
 
 MIB = 2**20
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="memory is measured on Linux only")

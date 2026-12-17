@@ -9,6 +9,7 @@ import respx
 
 from sos_cwl.core.cli import runner as core_runner
 from sos_cwl.extensions.format_validation import FormatValidationExtension
+from sos_cwl.extensions.job_trace import JobTraceExtension
 
 CWL = Path(__file__).parent / "cwl"
 SERVICE = "http://ffs.test"
@@ -16,7 +17,8 @@ SERVICE = "http://ffs.test"
 
 def runner_main(argv):
     """The runner with this extension only, validating (`--format-validation fail`) unless `argv` says otherwise."""
-    return core_runner.main(["--format-validation", "fail", *argv], extensions=[FormatValidationExtension()])
+    extensions = [FormatValidationExtension(), JobTraceExtension()]
+    return core_runner.main(["--format-validation", "fail", *argv], extensions=extensions)
 
 
 def run(tmp_path, *argv, status="FAILURE"):
@@ -36,6 +38,7 @@ def run(tmp_path, *argv, status="FAILURE"):
                 SERVICE,
                 "--trace-file",
                 str(log),
+                "--job-trace",
                 *argv,
             ]
         )

@@ -9,8 +9,7 @@ An extension subclasses `Extension` and overrides what it needs. The core calls,
     on_tool(tool)                        for every CommandLineTool cwltool constructs (load time)
     before_job(ctx) -> Verdict           for every job, before its command runs
     after_job(ctx, outputs) -> Verdict   for every job, after its command ran; outputs are
-                                         None if collecting them failed (the step fails anyway); `ctx.measured`
-                                         holds what was measured of the command (with --trace)
+                                         None if collecting them failed (the step fails anyway)
     close()                              when cwltool is done
 
 and, for `sos-cwl-lint`, `add_lint_arguments(group)` and `lint(document, args)`.
@@ -18,14 +17,16 @@ and, for `sos-cwl-lint`, `add_lint_arguments(group)` and `lint(document, args)`.
 The core creates one argument group per extension, titled `title` (or `name`), and passes it to both
 `add_arguments` and `add_lint_arguments`.
 
-`Extensions` holds the extensions of a run, each after those it `requires`, in the order the core calls them.
+An extension names the extension classes it needs in `requires`; `dependency(cls)` gives it their instance, so it
+can use what they observe. `Extensions` holds the extensions of a run, each after those it requires, in the order the
+core calls them.
 
 `Verdict.fail(...)` from `before_job` ends the step `permanentFail` without running its command;
 from `after_job` it fails the step after the command ran. A hook that raises fails the step the same way (logged
 with its traceback); the other extensions' hooks still run. Only `active` extensions are called per
 job, so an inactive extension costs nothing at run time; an extension is inactive unless it says otherwise.
 
-The core records the run itself (environment, versions, every extension's arguments, command and hook durations);
+The core records the run itself (environment, versions, every extension's arguments, hook durations);
 an extension adds its own observations of a job with `ctx.record(...)`, or `with ctx.timed(...)` for timed ones.
 """
 
@@ -39,6 +40,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from graphlib import TopologicalSorter
 from importlib.metadata import entry_points
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from .cwl_helpers import default_resolve
@@ -54,27 +56,16 @@ _logger = logging.getLogger("cwltool")
 EXTENSION_ENTRY_POINTS = "sos_cwl.extensions"  # where installed extensions register their class (see pyproject.toml)
 
 
-@dataclass
-class CommandMeasurement:
-    """What was measured of a job's command (with --trace), for `after_job`; also in the `job` record."""
-
-    exit_code: int | None = None  # None: no command ran; negative: killed by that signal (as Popen)
-    command_ms: float | None = None  # from starting the command to its exit, container start-up included
-    peak_memory_bytes: int | None = None  # None: not sampled (containers of a Docker or Podman daemon)
-
-
 @dataclass(eq=False)
 class JobContext:
-    """One cwltool job, for the extensions' hooks and the core's tracing; the core creates one per job. Compares and
+    """One cwltool job, for the extensions' hooks; the core creates one per job. Compares and
     hashes by identity, so an extension can key what it keeps of a job on it."""
 
     # ---- the job
     tool: CommandLineTool
-    job: JobBase  # cwltool's, for the core; extensions use `inputs`, `resolve` and `tool`
+    job: JobBase  # cwltool's, to replace its methods (measuring the command); otherwise use `inputs`, `resolve`, `tool`
     step: str  # workflow step id (or the tool's id when run directly)
     _trace: TraceWriter = field(repr=False)  # the run's, for record() and timed()
-    # ---- what was measured: set by the core (with --trace) once the command exited, so seen from after_job on
-    measured: CommandMeasurement | None = None
 
     @property
     def name(self) -> str:
@@ -94,6 +85,16 @@ class JobContext:
             return default_resolve(location)
 
     # ---- its records
+    @property
+    def trace_dir(self) -> Path:
+        """The trace's directory (with --trace); records name files relative to it."""
+        return self._trace.directory
+
+    @property
+    def trace_job_dir(self) -> Path:
+        """Where this job's files go (with --trace), relative to `trace_dir`: `FILE.logs/<run_id>/<job>/`."""
+        return self._trace.job_dir(self.name)
+
     def record(self, kind: str, **fields: Any) -> None:
         """Add an observation of this job to the run trace (with `step` and `job`); a no-op without `--trace`."""
         self._trace.write(kind, step=self.step, job=self.name, **fields)
@@ -149,7 +150,14 @@ class LintResult:
 class Extension:
     name: ClassVar[str]  # short id, used in `--extension` and the run trace
     title: ClassVar[str] = ""  # argument group title (default: `name`)
-    requires: ClassVar[tuple[str, ...]] = ()  # names of the extensions it needs; turned on with it
+    requires: ClassVar[tuple[type[Extension], ...]] = ()  # the extensions it needs; turned on with it
+    _dependencies: Mapping[type[Extension], Extension] = {}  # set by `Extensions.resolve_dependencies`
+
+    def dependency[E: Extension](self, cls: type[E]) -> E:
+        """The instance of `cls`, one of `requires`, given when this extension was turned on."""
+        dependency = self._dependencies[cls]
+        assert isinstance(dependency, cls)
+        return dependency
 
     @property
     def group_title(self) -> str:
@@ -201,9 +209,9 @@ class Extensions(tuple[Extension, ...]):
 
     def __new__(cls, extensions: Iterable[Extension] = ()) -> Extensions:
         """`extensions`, each after those it requires; raises `graphlib.CycleError` for a cycle."""
-        by_name = {ext.name: ext for ext in extensions}
-        graph = {ext.name: [name for name in ext.requires if name in by_name] for ext in by_name.values()}
-        return super().__new__(cls, (by_name[name] for name in TopologicalSorter(graph).static_order()))
+        extensions = list(extensions)
+        graph = {ext: [dep for dep in extensions if isinstance(dep, ext.requires)] for ext in extensions}
+        return super().__new__(cls, TopologicalSorter(graph).static_order())
 
     @classmethod
     def installed(cls) -> Extensions:
@@ -212,22 +220,24 @@ class Extensions(tuple[Extension, ...]):
         return cls(ep.load()() for ep in sorted(entry_points(group=EXTENSION_ENTRY_POINTS), key=lambda ep: ep.name))
 
     def resolve_dependencies(self, args: argparse.Namespace) -> None:
-        """Turn on what the requested extensions require, transitively (`apply_defaults`)."""
-        by_name = {ext.name: ext for ext in self}
+        """Turn on what the requested extensions require, transitively (`apply_defaults`), and give each its
+        dependencies: the instances of what it requires (`Extension.dependency`)."""
         turned_on = [ext for ext in self if ext.requested(args)]
         for ext in turned_on:  # grows while iterating
-            for name in ext.requires:
-                if name not in by_name:
-                    raise UsageError(f"{ext.name} needs {name}, which is not installed")
-                required = by_name[name]
-                if required in turned_on:
-                    continue
-                try:
-                    required.apply_defaults(args)
-                except UsageError as exc:
-                    raise UsageError(f"{ext.name} needs {name}: {exc}") from exc
-                turned_on.append(required)
-                _logger.info("%s turns on %s", ext.name, name)
+            dependencies: dict[type[Extension], Extension] = {}
+            for cls in ext.requires:
+                dependency = next((other for other in self if isinstance(other, cls)), None)
+                if dependency is None:
+                    raise UsageError(f"{ext.name} needs {cls.name}, which is not installed")
+                if dependency not in turned_on:
+                    try:
+                        dependency.apply_defaults(args)
+                    except UsageError as exc:
+                        raise UsageError(f"{ext.name} needs {cls.name}: {exc}") from exc
+                    turned_on.append(dependency)
+                    _logger.info("%s turns on %s", ext.name, cls.name)
+                dependencies[cls] = dependency
+            ext._dependencies = dependencies
 
     @property
     def active(self) -> list[Extension]:

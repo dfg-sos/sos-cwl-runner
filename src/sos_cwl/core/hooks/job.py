@@ -59,7 +59,7 @@ class JobHooks:
     def _collect_outputs(self, collect: Callable[[str, int], Any], outdir: str, rcode: int) -> Any:
         """Collect as cwltool does, then call each `after_job`; with None if collecting failed (e.g. outputs missing
         after the command was killed), then raise that error (a hook that raises does not replace it). cwltool calls
-        this after the command exited, so `ctx.measured` is complete."""
+        this after the command exited."""
         try:
             outputs = collect(outdir, rcode)
         except Exception:
