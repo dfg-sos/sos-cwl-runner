@@ -16,5 +16,5 @@ The core writes:
 
 The extensions add their own (`job`, how each job ran: [job-trace](extensions/job-trace.md); `check`, `skip`:
 [format-validation](extensions/format-validation.md); `demand`: [resource-demand](extensions/resource-demand.md)).
-Files of a job (job-trace's logs) go to `FILE.logs/<run_id>/<job>/` next to the trace, named in the records
-relative to the trace's directory, so a trace and its files can be moved together.
+Files of a job (job-trace's logs) go to `<trace>/<run_id>/<job>/` next to the trace (`run.jsonl`: `run/`), named
+in the records relative to the trace's directory, so a trace and its files can be moved together.

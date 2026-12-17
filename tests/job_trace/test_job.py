@@ -144,7 +144,7 @@ def test_each_job_logs_the_streams_its_tool_does_not_declare(tmp_path, parallel)
         ("talk", "stdout", "out a\n"),
         ("talk", "stdout", "out b\n"),
     ]
-    assert all(r["stderr"].startswith(f"t.logs/r1/{r['job']}/") for r in jobs)
+    assert all(r["stderr"].startswith(f"t/r1/{r['job']}/") for r in jobs)
     # outputs as without the logs, also through glob '*'
     outputs = {out.name: out.read_text() for out in (tmp_path / "out").iterdir()}
     assert outputs == {"result.txt": "a\n", "result.txt_2": "b\n", "said.txt": "out c\n"}
@@ -159,7 +159,7 @@ def test_without_job_trace_logs_the_streams_stay_with_cwltool(tmp_path, capfd):
     [record] = [r for r in map(json.loads, trace.read_text().splitlines()) if r["record"] == "job"]
     assert record["stdout"] is None and record["stderr"] is None
     assert "err a" in capfd.readouterr().err
-    assert not (tmp_path / "t.logs").exists()
+    assert not (tmp_path / "t").exists()
 
 
 def test_job_trace_logs_and_log_dir_exclude_each_other(tmp_path, capsys):

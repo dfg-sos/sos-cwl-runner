@@ -300,6 +300,13 @@ def test_trace_without_a_file_goes_to_one_named_after_the_workflow(tmp_path, mon
     assert of(read_trace(trace), "run")[0]["arguments"] == {"trace": True, "trace_file": None, "run_id": None}
 
 
+def test_a_trace_file_needs_an_extension(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exc:
+        runner.main(["--trace-file", str(tmp_path / "t"), *WF], extensions=[])
+    assert exc.value.code == 2
+    assert "needs an extension" in capsys.readouterr().err
+
+
 def test_cached_jobs_are_traced_and_skip_hooks(tmp_path):
     cache = ["--cachedir", str(tmp_path / "cache")]
     run(tmp_path, Recorder(), argv=cache)

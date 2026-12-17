@@ -39,8 +39,8 @@ a value. An entry has the port's `type` as written in CWL (`File`, `File[]`, `in
 ## The jobs' logs (`--job-trace-logs`)
 With `--job-trace-logs`, what a job writes to a stream its tool does not declare (`stdout:`, `stderr:`) goes to a
 file of its own next to the trace, not to cwltool's stderr, where the output of parallel jobs mixes:
-`FILE.logs/<run_id>/<job>/stdout.log` and `stderr.log`. The `job` record names them, relative to the
-trace's directory, so a trace and its logs can be moved together. Declared streams stay as in cwltool
+`<trace>/<run_id>/<job>/stdout.log` and `stderr.log` (`run.jsonl`: `run/<run_id>/<job>/`). The `job` record names
+them, relative to the trace's directory, so a trace and its logs can be moved together. Declared streams stay as in cwltool
 (an output, or discarded). With `--job-trace-logs`, a tool's own output therefore does not show in the terminal;
 cwltool's `--log-dir` does not work with it. cwltool's `--log-dir` itself only moves the streams a tool declares.
 

@@ -29,9 +29,12 @@ def default_trace_file(workflow: str | None) -> str:
 
 
 class _TraceFile(argparse.Action):
-    """`--trace-file FILE` turns on `--trace` too."""
+    """`--trace-file FILE` turns on `--trace` too. FILE needs an extension: the files of its jobs go to a directory
+    named like it without one."""
 
     def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, *_: Any) -> None:
+        if not Path(values).suffix:
+            parser.error(f"--trace-file {values}: needs an extension (e.g. .jsonl), its jobs' files go to {values}/")
         namespace.trace, namespace.trace_file = True, values
 
 
@@ -85,10 +88,10 @@ class TraceWriter:
         return self.path.parent
 
     def job_dir(self, job: str) -> Path:
-        """Where the files of `job` go, relative to `directory`: `FILE.logs/<run_id>/<job>/`. A directory per run, as
-        runs appending to the same trace have jobs of the same names."""
+        """Where the files of `job` go, relative to `directory`: `<trace>/<run_id>/<job>/`, `<trace>` the trace's name
+        without its extension. A directory per run, as runs appending to the same trace have jobs of the same names."""
         assert self.path is not None
-        return Path(self.path.with_suffix(".logs").name, self.run_id, job)
+        return Path(self.path.stem, self.run_id, job)
 
     def write(self, record_type: str, **fields: Any) -> None:
         if self._fd is None:

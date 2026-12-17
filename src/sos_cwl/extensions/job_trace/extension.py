@@ -46,7 +46,7 @@ class JobTraceExtension(Extension):
         group.add_argument(
             "--job-trace-logs",
             action="store_true",
-            help="Write what a job writes to a stdout or stderr its tool does not declare to FILE.logs/<run id>/<job>/ "
+            help="Write what a job writes to a stdout or stderr its tool does not declare to <trace>/<run id>/<job>/ "
             "next to the trace, not to the terminal; the `job` record names the files (turns on --job-trace; not with "
             "--log-dir).",
         )

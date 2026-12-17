@@ -92,7 +92,7 @@ class JobContext:
 
     @property
     def trace_job_dir(self) -> Path:
-        """Where this job's files go (with --trace), relative to `trace_dir`: `FILE.logs/<run_id>/<job>/`."""
+        """Where this job's files go (with --trace), relative to `trace_dir`: `<trace>/<run_id>/<job>/`."""
         return self._trace.job_dir(self.name)
 
     def record(self, kind: str, **fields: Any) -> None:
