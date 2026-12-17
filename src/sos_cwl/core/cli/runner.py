@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import os
 import sys
 from collections.abc import Sequence
@@ -20,7 +21,7 @@ from cwltool.argparser import arg_parser
 from cwltool.context import LoadingContext
 
 from ..extension import Extension, Extensions, UsageError
-from ..runtime import Runtime
+from ..tool import ExtensibleCommandLineTool
 from ..trace import RunTrace, TraceWriter
 
 
@@ -64,9 +65,8 @@ def main(argv: Sequence[str] | None = None, extensions: Sequence[Extension] | No
         cleanup.callback(trace.close)
         for ext in extensions:
             cleanup.callback(ext.close)
-        runtime = Runtime(extensions, trace)
         loading_context = LoadingContext(vars(args))
-        loading_context.construct_tool_object = runtime.make_tool
+        loading_context.construct_tool_object = functools.partial(ExtensibleCommandLineTool.make, extensions, trace)
         return cwltool.main.main(args=args, loadingContext=loading_context)
 
 

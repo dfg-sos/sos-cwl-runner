@@ -12,8 +12,8 @@ these points; the [tests](#tests) do.
 src/sos_cwl/core/
   cli/runner.py    sos-cwl-runner: parses the arguments, writes the `run` record, starts cwltool
   cli/lint.py      sos-cwl-lint: the extensions' design-time checks
-  runtime.py       Runtime: one run; its tool factory makes every CommandLineTool an
-                   ExtensibleCommandLineTool, which gives each job a JobContext and JobHooks
+  tool.py          ExtensibleCommandLineTool: cwltool's tool factory makes every CommandLineTool one,
+                   which gives each job a JobContext and JobHooks
   hooks/job.py     JobHooks: the extensions' before_job and after_job of one job
   trace/writer.py  TraceWriter: --trace, --trace-file; appends the records
   trace/run.py     RunTrace: the `run` record
@@ -21,7 +21,7 @@ src/sos_cwl/core/
   cwl_helpers.py   reading CWL documents and values, for the extensions and the core
   cache.py         released files (vocabularies, probes), downloaded once into the user's cache
 ```
-`cli/` uses `runtime.py`, which connects `hooks/` and `trace/`; those two know nothing of each other
+`cli/` uses `tool.py`, which connects `hooks/` and `trace/`; those two know nothing of each other
 and work on the job's `JobContext` from `extension.py`. Per job there is one `JobContext`: the
 extensions' hooks get it, and the records of the job (`hook`, the extensions' own) go through it. How each job ran
 (the `job` record, its memory, its logs) is the extension [job-trace](extensions/job-trace.md).
@@ -30,7 +30,7 @@ extensions' hooks get it, and the records of the job (`hook`, the extensions' ow
 
 | Hook | Where the core attaches | What it relies on |
 |---|---|---|
-| `on_tool(tool)` | `LoadingContext.construct_tool_object = Runtime.make_tool`: every `CommandLineTool` becomes an `ExtensibleCommandLineTool`; other classes go to cwltool's `default_make_tool` | cwltool builds every process through this factory, workflow steps included (`load_tool.py`, `workflow.py`) |
+| `on_tool(tool)` | `LoadingContext.construct_tool_object = ExtensibleCommandLineTool.make`: every `CommandLineTool` becomes an `ExtensibleCommandLineTool`; other classes go to cwltool's `default_make_tool` | cwltool builds every process through this factory, workflow steps included (`load_tool.py`, `workflow.py`) |
 | `before_job(ctx)` | `ExtensibleCommandLineTool.job()` calls cwltool's `job()` and runs the hook on each job before yielding it | the yielded `JobBase` already holds the bound inputs (`j.builder.job`) and the path mapper |
 | `after_job(ctx, outputs)` | the job's `collect_outputs` is replaced by a wrapper that collects as before, then runs the hook; if collecting raises, it runs the hook with `None` and raises again | `JobBase._execute` calls `self.collect_outputs(...)` after the command, also after a failed one; outputs carry their `format` |
 
