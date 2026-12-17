@@ -3,10 +3,12 @@
 ## Layout
 ```
 src/sos_cwl/core/                           the core: CLIs, hooks into cwltool, run trace; knows no extension
+src/sos_cwl/extensions/job_trace/           the `job` record: durations, exit code, memory sampling, logs
 src/sos_cwl/extensions/format_validation/   File Format Service client, runtime validation, format lint
 src/sos_cwl/extensions/resource_demand/     annotations, SHACL validation, Big O, demand records, probes
 tests/core/                                 the hooks (with a recording extension), the trace
-tests/format_validation/                    one folder per extension, with its own fixtures
+tests/job_trace/                            one folder per extension, with its own fixtures
+tests/format_validation/
 tests/resource_demand/
 docs/                                       the run trace, each extension, writing one, the core
 ```

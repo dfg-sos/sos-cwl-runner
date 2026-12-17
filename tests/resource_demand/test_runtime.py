@@ -11,6 +11,7 @@ from rdflib import Namespace
 
 from sos_cwl.core.cli import runner
 from sos_cwl.core.extension import Extension, Verdict
+from sos_cwl.extensions.job_trace import JobTraceExtension
 from sos_cwl.extensions.resource_demand import Document, Factor, ResourceDemandExtension
 from sos_cwl.extensions.resource_demand.annotations import Port, Variable
 from sos_cwl.extensions.resource_demand.measure_factory import MeasureFactory
@@ -27,9 +28,10 @@ def run(tmp_path, document, job, *argv, log=True):
     log_path = tmp_path / "t.jsonl"
     args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out")]
     if log:
-        args += ["--trace", str(log_path), "--resource-demand", "log"]
+        args += ["--trace-file", str(log_path), "--resource-demand", "log"]
     rc = runner.main(
-        [*args, *argv, str(EXAMPLES / document), str(EXAMPLES / "jobs" / job)], extensions=[ResourceDemandExtension()]
+        [*args, *argv, str(EXAMPLES / document), str(EXAMPLES / "jobs" / job)],
+        extensions=[ResourceDemandExtension(), JobTraceExtension()],
     )
     records = [json.loads(line) for line in log_path.read_text().splitlines()] if log else []
     return rc, records
@@ -87,9 +89,9 @@ class Rejecting(Extension):
 def test_no_variables_are_kept_of_a_job_that_never_ran(tmp_path):
     """Another extension rejected it after its variables were measured: no after_job, no record, nothing kept."""
     ext = ResourceDemandExtension()
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(tmp_path / "t.jsonl")]
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(tmp_path / "t.jsonl")]
     args += ["--resource-demand", "log", str(EXAMPLES / "concat.cwl"), str(EXAMPLES / "jobs" / "concat.yml")]
-    assert runner.main(args, extensions=[ext, Rejecting()]) == 1
+    assert runner.main(args, extensions=[ext, Rejecting(), JobTraceExtension()]) == 1
     gc.collect()  # cwltool's job and the core's wrappers refer to each other
     assert not ext.variables
 
@@ -121,12 +123,22 @@ def test_off_by_default_like_plain_cwltool(tmp_path):
     assert not ext.active
 
 
-def test_log_needs_a_trace(tmp_path, capsys):
+def test_log_turns_on_job_trace_and_the_trace(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    argv = ["--quiet", "--no-container", "--outdir", "out", "--resource-demand", "log"]
+    argv += [str(EXAMPLES / "concat.cwl"), str(EXAMPLES / "jobs" / "concat.yml")]
+    assert runner.main(argv, extensions=[ResourceDemandExtension(), JobTraceExtension()]) == 0
+    (trace,) = tmp_path.glob("concat-*.jsonl")
+    records = [json.loads(line) for line in trace.read_text().splitlines()]
+    assert len(demands(records)) == 1 and len([r for r in records if r["record"] == "job"]) == 1
+
+
+def test_log_needs_job_trace_installed(capsys):
     argv = ["--resource-demand", "log", str(EXAMPLES / "concat.cwl"), str(EXAMPLES / "jobs" / "concat.yml")]
     with pytest.raises(SystemExit) as exc:
         runner.main(argv, extensions=[ResourceDemandExtension()])
     assert exc.value.code == 2
-    assert "--resource-demand log needs --trace" in capsys.readouterr().err
+    assert "resource-demand needs job-trace, which is not installed" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

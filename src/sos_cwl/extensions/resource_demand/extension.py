@@ -3,7 +3,7 @@
 Design time (`sos-cwl-lint`): read the annotations of every CommandLineTool, validate them with
 the SHACL shapes released with the rd vocabulary, and show each demand in Big O notation.
 
-Run time (`--resource-demand log`, needs `--trace`): for every job of an annotated tool, measure the complexity
+Run time (`--resource-demand log`, turns on job-trace): for every job of an annotated tool, measure the complexity
 variables that can be measured from the job's inputs before it runs (on an array of Files, per File and aggregated;
 with `--resource-demand-probes` also derived and domain measures, by running their probes); after its command ran,
 add a `demand` record to the run trace with the annotated demands, the variables and what was measured of the
@@ -27,6 +27,7 @@ from cwltool.process import shortname
 
 from sos_cwl.core import cwl_helpers
 from sos_cwl.core.extension import Extension, JobContext, LintResult, UsageError, Verdict
+from sos_cwl.extensions.job_trace import JobTraceExtension
 
 from .annotations import ToolAnnotation, Variable
 from .lint import lint_document
@@ -46,6 +47,7 @@ class Mode(StrEnum):
 class ResourceDemandExtension(Extension):
     name = "resource-demand"
     title = "resource demand (parametric dependencies)"
+    requires = (JobTraceExtension,)  # what was measured of the command
 
     mode: Mode = Mode.OFF
 
@@ -65,7 +67,7 @@ class ResourceDemandExtension(Extension):
             choices=list(Mode),
             default=Mode.OFF,
             help="off: ignore the annotations (default); log: add a `demand` record per job of an annotated tool "
-            "to the run trace (needs --trace).",
+            "to the run trace (turns on --job-trace).",
         )
         group.add_argument(
             "--resource-demand-probes",
@@ -75,10 +77,11 @@ class ResourceDemandExtension(Extension):
             "value is null. Needs --resource-demand log.",
         )
 
+    def requested(self, args: argparse.Namespace) -> bool:
+        return args.resource_demand == Mode.LOG
+
     def configure(self, args: argparse.Namespace) -> None:
         self.mode = args.resource_demand
-        if self.mode == Mode.LOG and not args.trace:
-            raise UsageError("--resource-demand log needs --trace, where the demand records go")
         if args.resource_demand_probes:
             if self.mode != Mode.LOG:
                 raise UsageError("--resource-demand-probes needs --resource-demand log")
@@ -111,14 +114,13 @@ class ResourceDemandExtension(Extension):
         ann = self.tools.get(ctx.tool.tool["id"])
         if ann is None:
             return Verdict.ok()
-        assert ctx.measured is not None  # --resource-demand log needs --trace
         ctx.record(
             "demand",
             tool=ann.tool_id,
             source=ann.demand_source,
             variables=self.variables.pop(ctx),
             demands={res: [[f.as_record() for f in term] for term in terms] for res, terms in ann.demands.items()},
-            measured=asdict(ctx.measured),
+            measured=asdict(self.dependency(JobTraceExtension).measured(ctx)),
         )
         return Verdict.ok()
 

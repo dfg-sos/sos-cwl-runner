@@ -1,4 +1,4 @@
-"""Peak memory of the jobs' commands (with --trace, Linux only): `MemorySampler.wait` takes the larger of two lower
+"""Peak memory of the jobs' commands (Linux only): `MemorySampler.wait` takes the larger of two lower
 bounds,
 
 - sampled while the command runs (`descendants_memory`): covers tools whose processes add up, but may miss short-lived

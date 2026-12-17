@@ -4,15 +4,16 @@ import json
 from pathlib import Path
 
 from sos_cwl.core.cli import runner
+from sos_cwl.extensions.job_trace import JobTraceExtension
 
-INPUTS = Path(__file__).parent.parent / "cwl" / "inputs"
+INPUTS = Path(__file__).parent / "cwl" / "inputs"
 GEOTIFF = "https://dfg-sos.github.io/ontologies/eo-formats#GeoTIFF"
 
 
 def jobs(tmp_path, document, job):
     trace = tmp_path / "t.jsonl"
-    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace", str(trace)]
-    assert runner.main([*args, str(INPUTS / document), str(INPUTS / job)], extensions=[]) == 0
+    args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(trace), "--job-trace"]
+    assert runner.main([*args, str(INPUTS / document), str(INPUTS / job)], extensions=[JobTraceExtension()]) == 0
     return [r for r in map(json.loads, trace.read_text().splitlines()) if r["record"] == "job"]
 
 

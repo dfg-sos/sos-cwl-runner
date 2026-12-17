@@ -87,6 +87,9 @@ class FormatValidationExtension(Extension):
         )
         group.add_argument("--format-service-timeout", type=float, default=300.0, help="Seconds per request.")
 
+    def requested(self, args: argparse.Namespace) -> bool:
+        return Reaction(args.format_validation) != Reaction.OFF
+
     def configure(self, args: argparse.Namespace) -> None:
         self.policy = Policy(
             validation=Reaction(args.format_validation),
