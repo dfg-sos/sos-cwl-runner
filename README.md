@@ -24,7 +24,7 @@ All are off by default; an extension turns on those it requires (resource-demand
 
 | Extension | Design time (`sos-cwl-lint`) | Run time (`sos-cwl-runner`) | Docs |
 |---|---|---|---|
-| `job-trace` | – | a `job` record per job: durations, exit code, peak memory, inputs; with `--job-trace-logs` its stdout and stderr | [job-trace.md](docs/extensions/job-trace.md) |
+| `job-trace` | – | a `job` record per job: durations, exit code, peak memory, inputs; with `--job-trace-logs` its stdout and stderr, with `--job-trace-memory-series` the memory of each process over time | [job-trace.md](docs/extensions/job-trace.md) |
 | `format-validation` | connected ports have compatible formats | validate the real files of each step with the [SOS File Format Service](https://github.com/dfg-sos/file-format-service) | [format-validation.md](docs/extensions/format-validation.md) |
 | `resource-demand` | parametric dependency annotations are valid; shown as Big O | log the annotated demand and the measured inputs of each job | [resource-demand.md](docs/extensions/resource-demand.md) |
 

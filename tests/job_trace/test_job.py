@@ -1,9 +1,12 @@
 """JobTrace: the `job` record (exit code, status, command time, peak memory) and the job's logs."""
 
+import csv
 import json
 import logging
 import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from cwltool.docker import DockerCommandLineJob
@@ -20,12 +23,12 @@ CWL = Path(__file__).parent / "cwl"
 MIB = 2**20
 
 
-def run_allocate(tmp_path, mib, code=0):
+def run_allocate(tmp_path, mib, code=0, *argv):
     trace = tmp_path / "t.jsonl"
     job = tmp_path / "job.json"
     job.write_text(json.dumps({"mib": mib, "code": code}))
     args = ["--quiet", "--no-container", "--outdir", str(tmp_path / "out"), "--trace-file", str(trace), "--job-trace"]
-    rc = runner.main([*args, str(CWL / "allocate.cwl"), str(job)], extensions=[JobTraceExtension()])
+    rc = runner.main([*args, *argv, str(CWL / "allocate.cwl"), str(job)], extensions=[JobTraceExtension()])
     [record] = [r for r in map(json.loads, trace.read_text().splitlines()) if r["record"] == "job"]
     return rc, record
 
@@ -79,20 +82,40 @@ def test_peak_memory_of_the_process_tree(tmp_path, mib):
     assert mib * MIB <= record["peak_memory_bytes"] <= (mib + 50) * MIB
 
 
+def test_no_memory_series_unless_asked(tmp_path):
+    _, record = run_allocate(tmp_path, mib=1)
+    assert "memory_series" not in record
+    assert not list(tmp_path.rglob("memory.csv"))
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="memory is measured on Linux only")
+def test_memory_series_of_a_job(tmp_path):
+    """The allocation shows up in the series; what was sampled is part of peak_memory_bytes."""
+    _, record = run_allocate(tmp_path, 100, 0, "--job-trace-memory-series")
+    assert record["memory_series"].endswith(f"/{record['job']}/memory.csv")
+    with (tmp_path / record["memory_series"]).open() as series:
+        rows = list(csv.DictReader(series))
+    assert {"sh", "python3"} <= {r["name"] for r in rows}
+    summed = {}
+    for r in rows:
+        summed[r["t_ns"]] = summed.get(r["t_ns"], 0) + int(r["rss_bytes"])
+    sampled = max(max(summed.values()), max(int(r["hwm_bytes"]) for r in rows))
+    assert 100 * MIB <= sampled <= record["peak_memory_bytes"]
+    assert record["t_start"] <= min(int(t) for t in summed) <= max(int(t) for t in summed) <= record["t_end"]
+
+
+def test_memory_interval_must_be_positive(tmp_path, capsys):
+    argv = ["--job-trace", "--job-trace-memory-interval", "0", str(CWL / "talk.cwl")]
+    with pytest.raises(SystemExit) as exc:
+        runner.main(argv, extensions=[JobTraceExtension()])
+    assert exc.value.code == 2
+    assert "--job-trace-memory-interval must be positive" in capsys.readouterr().err
+
+
 @pytest.fixture
 def memory_sampler():
     with MemorySampler() as sampler:
         yield sampler
-
-
-def test_no_memory_samples_of_daemon_containers(memory_sampler):
-    """Their processes are not in the tree of the process cwltool starts (udocker's are)."""
-    ext = JobTraceExtension()
-    ext.memory_sampler = memory_sampler
-    assert ext.sampler(CommandLineJob.__new__(CommandLineJob)) is memory_sampler
-    assert ext.sampler(DockerCommandLineJob.__new__(DockerCommandLineJob)) is None
-    ext.user_space_docker = True
-    assert ext.sampler(DockerCommandLineJob.__new__(DockerCommandLineJob)) is memory_sampler
 
 
 def traced(job_class, tmp_path, memory_sampler):
@@ -101,7 +124,7 @@ def traced(job_class, tmp_path, memory_sampler):
     job.name = "j"
     job.output_callback = job.stdout = job.stderr = None
     ctx = JobContext(None, job, "s", TraceWriter(str(tmp_path / "t.jsonl")))
-    return JobTrace.attach(ctx, memory_sampler, log_streams=False)
+    return JobTrace.attach(ctx, memory_sampler, log_streams=False, memory_series=False)
 
 
 @pytest.mark.parametrize(("job_class", "sampled"), [(CommandLineJob, True), (DockerCommandLineJob, False)])
@@ -115,6 +138,21 @@ def test_cwltool_monitor_only_where_we_do_not_sample(tmp_path, caplog, memory_sa
     assert bool(monitored) is not sampled
     assert run.measured.exit_code == 0
     assert ("Max memory used" in caplog.text) is sampled  # the line cwltool's monitor logs
+
+
+@pytest.mark.parametrize(("cidfile_dir", "removed"), [(None, True), ("kept", False)])
+def test_daemon_container_cidfile_removed_as_by_cwltool(tmp_path, memory_sampler, cidfile_dir, removed):
+    """Where we sample, cwltool's monitor does not run: the job removes the cidfile, unless --cidfile-dir keeps it."""
+    run = traced(DockerCommandLineJob, tmp_path, memory_sampler)
+    cidfile = tmp_path / "c.cid"
+    cidfile.touch()  # created, no id yet: the command exits before
+
+    def execute(runtime, env, context, monitor):
+        monitor(subprocess.Popen([*memory_sampler.command_prefix, "true"]))
+
+    run._execute(execute, ["docker", "run", f"--cidfile={cidfile}"], {}, SimpleNamespace(cidfile_dir=cidfile_dir))
+    assert run.container.cidfile == cidfile
+    assert cidfile.exists() is not removed
 
 
 # ---------------------------------------------------------------- the jobs' logs
