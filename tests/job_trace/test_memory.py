@@ -1,5 +1,6 @@
 """The memory of a process tree, and the sampler process."""
 
+import csv
 import logging
 import os
 import resource
@@ -64,6 +65,58 @@ def test_parallel_jobs_with_a_busy_runner(sampler):
     while any(t.is_alive() for t in threads):
         sum(range(10_000))
     assert len(peaks) == 16 and all(p >= 100 * MIB for p in peaks)
+
+
+def test_each_process_with_its_parent(sampler):
+    """sh -> two python3: both, with sh as their parent, and sh with memory_wrapper.py as its."""
+    hold = "import time; time.sleep(0.5)"
+    child = started(["sh", "-c", f'{sys.executable} -c "{hold}" & {sys.executable} -c "{hold}"; wait'], sampler)
+    try:
+        time.sleep(0.3)
+        processes = memory.descendant_processes(child.pid)
+    finally:
+        child.wait()
+    [sh] = [p for p in processes if p.name == "sh"]
+    assert sh.ppid == child.pid
+    assert [p.ppid for p in processes if p.pid != sh.pid] == [sh.pid, sh.pid]
+    assert all(p.rss_bytes > 0 and p.hwm_bytes >= p.rss_bytes for p in processes)
+
+
+def test_series_of_two_processes(sampler, tmp_path):
+    """Each sample has a row per process; their sum is the sampled peak, as neither holds as much alone."""
+    hold = "import time; x = b'x' * 100 * 2**20; time.sleep(0.5)"
+    series = tmp_path / "job" / "memory.csv"
+    two = started(["sh", "-c", f'{sys.executable} -c "{hold}" & {sys.executable} -c "{hold}"; wait'], sampler)
+    peak = sampler.wait(two, series)
+    with series.open() as f:
+        rows = list(csv.DictReader(f))
+    assert tuple(rows[0]) == memory.SERIES_COLUMNS
+    summed = {}
+    for r in rows:
+        summed[r["t_ns"]] = summed.get(r["t_ns"], 0) + int(r["rss_bytes"])
+    assert len({r["pid"] for r in rows if r["name"] == "python3"}) == 2
+    assert 200 * MIB <= max(summed.values()) == peak
+
+
+def test_samples_every_interval(tmp_path):
+    """After the sample at start, at most one sample per interval (load only makes them sparser)."""
+    series = tmp_path / "memory.csv"
+    with MemorySampler(interval_ms=100) as sampler:
+        sampler.wait(started(["sh", "-c", "sleep 0.6"], sampler), series)
+    with series.open() as f:
+        times = sorted({int(r["t_ns"]) for r in csv.DictReader(f)})
+    gaps = [b - a for a, b in zip(times[1:], times[2:], strict=False)]
+    assert gaps and min(gaps) >= 95_000_000
+
+
+def test_no_series_file_without_a_sample(sampler, tmp_path):
+    child = started(["true"], sampler)
+    child.wait()
+    time.sleep(0.05)
+    series = tmp_path / "memory.csv"
+    sampler._start(child.pid, series)
+    assert sampler._stop(child.pid) is None
+    assert not series.exists()
 
 
 def test_exited_before_the_first_sample(sampler):
@@ -170,7 +223,7 @@ def test_memory_wrapper_is_left_out(sampler):
         time.sleep(0.1)  # exec'd
         status = dict(line.split(":", 1) for line in Path(f"/proc/{command[0]}/status").read_text().splitlines())
         own = max(int(status[key].split()[0]) for key in ("VmRSS", "VmHWM")) * 1024
-        assert memory.descendants_memory(child.pid) == own
+        assert memory.peak(memory.descendant_processes(child.pid)) == own
     finally:
         child.kill()
         child.wait()
