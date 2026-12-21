@@ -13,8 +13,6 @@ import sys
 from weakref import WeakKeyDictionary
 
 from cwltool.command_line_tool import CommandLineTool
-from cwltool.docker import DockerCommandLineJob
-from cwltool.job import JobBase
 
 from sos_cwl.core.extension import Extension, JobContext, UsageError, Verdict
 
@@ -33,7 +31,6 @@ class JobTraceExtension(Extension):
         self.log_streams = False  # --job-trace-logs
         self.memory_series = False  # --job-trace-memory-series
         self.memory_interval_ms = INTERVAL_MS  # --job-trace-memory-interval
-        self.user_space_docker = False  # udocker runs containers as children of the command, so they are sampled
         self.memory_sampler: MemorySampler | None = None  # started with the first tool, on Linux
         # job -> what is measured of its command. Weak: the entry goes with the job.
         self.measurements: WeakKeyDictionary[JobContext, CommandMeasurement] = WeakKeyDictionary()
@@ -89,7 +86,6 @@ class JobTraceExtension(Extension):
         if self.enabled and not args.trace:
             args.trace = True
             _logger.info("job-trace turns on --trace")
-        self.user_space_docker = bool(args.user_space_docker_cmd)
 
     @property
     def active(self) -> bool:
@@ -102,7 +98,7 @@ class JobTraceExtension(Extension):
 
     def before_job(self, ctx: JobContext) -> Verdict:
         job_trace = JobTrace.attach(
-            ctx, self.sampler(ctx.job), log_streams=self.log_streams, memory_series=self.memory_series
+            ctx, self.memory_sampler, log_streams=self.log_streams, memory_series=self.memory_series
         )
         self.measurements[ctx] = job_trace.measured
         return Verdict.ok()
@@ -110,13 +106,6 @@ class JobTraceExtension(Extension):
     def measured(self, ctx: JobContext) -> CommandMeasurement:
         """What was measured of the command of the job of `ctx`; complete from `after_job` on."""
         return self.measurements[ctx]
-
-    def sampler(self, job: JobBase) -> MemorySampler | None:
-        """The memory sampler of `job`, if its command's processes descend from the one cwltool starts: not so for
-        the containers of a Docker or Podman daemon; udocker runs them as children."""
-        if isinstance(job, DockerCommandLineJob) and not self.user_space_docker:
-            return None
-        return self.memory_sampler
 
     def close(self) -> None:
         if self.memory_sampler:

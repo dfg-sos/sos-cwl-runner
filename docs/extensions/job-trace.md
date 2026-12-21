@@ -73,8 +73,14 @@ for r in map(json.loads, trace.open()):
   start (~20 ms).
 
 One sampler process samples all jobs of a run, so a busy runner does not slow the sampling; a round over many
-large trees still takes longer than 20 ms; a longer interval samples less often. Containers of a Docker or Podman daemon are not in the command's
-tree; for them it is `null`. udocker runs them as children, so its jobs are measured.
+large trees still takes longer than 20 ms; a longer interval samples less often.
+
+The container of a Docker or Podman daemon is a child of the daemon, not of the command (`docker run`): its first
+process is found through the cidfile cwltool passes to `docker run` and `docker inspect`, and sampled with its
+children from then on, besides `docker run` itself. It is found about 150–200 ms after the command started, so a
+peak in that time is missed; the kernel's peak covers only `docker run`. Where it is not found (Docker Desktop runs
+containers in a VM; a container gone before) the peak is `null`, as `docker run` alone is not the tool. udocker runs
+containers as children of the command.
 Memory is measured on Linux only (it reads `/proc`); elsewhere `peak_memory_bytes` is `null`.
 
 ## Memory series (`--job-trace-memory-series`)
@@ -94,8 +100,9 @@ The command line is left out: it holds host paths and input names. The rows come
 from, so the largest per-sample sum of `rss_bytes`, or the largest `hwm_bytes` if larger, is the sampled part of
 `peak_memory_bytes`. One row per process per sample: at 20 ms, a 1 h job with 5 processes gives about 900 000 rows (~30 MB).
 The first sample is taken when the command starts, before it may have started its first process; a command shorter
-than that has no series (`null`), its peak still comes from the kernel. Containers of a Docker or Podman daemon are
-not in the command's tree; they have no series, as no peak.
+than that has no series (`null`), its peak still comes from the kernel. For a daemon's container the series has
+`docker run` from the first sample and the container's processes from when it is found; the container's first
+process has the daemon's shim as parent, which is not in the series.
 
 ## How it attaches
 It replaces methods on each job object cwltool creates (no fork of cwltool, see [core.md](../core.md)), in
@@ -104,10 +111,10 @@ It replaces methods on each job object cwltool creates (no fork of cwltool, see 
 | What | Where job-trace attaches (in `before_job`) | What it relies on |
 |---|---|---|
 | `job` record | the job's `run` is replaced by a wrapper that times it | both executors call `job.run(runtime_context)` (`executors.py`) |
-| exit_code, command_ms, peak memory | the job's private `_execute(runtime, env, runtimeContext, monitor_function)` is replaced by a wrapper that passes its own `monitor_function`. Where it samples memory it puts memory_wrapper.py in front of the command (`runtime`, ahead of the container's command line) and replaces cwltool's (local jobs and udocker: a psutil walk every second, only logged; Apptainer gets none) and logs the same "Max memory used" line; otherwise it calls cwltool's (Docker, Podman: `stats`, and removing the cidfile) | `_job_popen` calls `monitor_function(sproc)` right after starting the command and before `sproc.wait()`, for every kind of job |
+| exit_code, command_ms, peak memory | the job's private `_execute(runtime, env, runtimeContext, monitor_function)` is replaced by a wrapper that passes its own `monitor_function`. Where it samples memory it puts memory_wrapper.py in front of the command (`runtime`, ahead of the container's command line) and replaces cwltool's (local jobs and udocker: a psutil walk every second, only logged; Docker, Podman: `stats`, and removing the cidfile, which it then removes itself unless `--cidfile-dir`; Apptainer gets none) and logs the same "Max memory used" line; otherwise (not on Linux) it calls cwltool's | `_job_popen` calls `monitor_function(sproc)` right after starting the command and before `sproc.wait()`, for every kind of job |
 | status | the job's `output_callback` is wrapped | `JobBase._execute` calls `self.output_callback(outputs, processStatus)` inside `run` |
 | the job's logs (`--job-trace-logs`) | where the tool declares no `stdout`/`stderr`, the job's `stdout`/`stderr` is set to an absolute path in the run's logs directory | `_execute` joins `base_path_logs` (the output directory, or `--log-dir/<job>`) with it, so an absolute path is used as is; with `--log-dir` cwltool would then copy the file onto itself, so the two exclude each other |
 
 ## Tests
 - [`tests/job_trace/`](../../tests/job_trace/): the `job` record (exit code, status, command time, peak memory,
-  logs, inputs, also with `--parallel`), memory sampling and series.
+  logs, inputs, also with `--parallel`), memory sampling and series, a daemon's container (stand-ins for docker).

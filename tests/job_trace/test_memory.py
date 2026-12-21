@@ -73,13 +73,58 @@ def test_each_process_with_its_parent(sampler):
     child = started(["sh", "-c", f'{sys.executable} -c "{hold}" & {sys.executable} -c "{hold}"; wait'], sampler)
     try:
         time.sleep(0.3)
-        processes = memory.descendant_processes(child.pid)
+        processes = memory.command_processes(child.pid)
     finally:
         child.wait()
     [sh] = [p for p in processes if p.name == "sh"]
     assert sh.ppid == child.pid
     assert [p.ppid for p in processes if p.pid != sh.pid] == [sh.pid, sh.pid]
     assert all(p.rss_bytes > 0 and p.hwm_bytes >= p.rss_bytes for p in processes)
+
+
+def test_daemon_container_tree(sampler):
+    """A daemon's container is not under the command: its first process and that one's children count too."""
+    hold = "import time; time.sleep(0.5)"
+    child = started(["sleep", "0.5"], sampler)
+    container = subprocess.Popen(["sh", "-c", f'{sys.executable} -c "{hold}"; true'])
+    try:
+        time.sleep(0.3)
+        processes = memory.command_processes(child.pid, container.pid)
+    finally:
+        child.wait()
+        container.wait()
+    assert sorted((p.name, p.ppid) for p in processes) == [
+        ("python3", container.pid),
+        ("sh", os.getpid()),
+        ("sleep", child.pid),
+    ]
+
+
+class FoundContainer:
+    """A DaemonContainer whose first process is `process`; None: not found."""
+
+    def __init__(self, process):
+        self.process = process
+
+    def host_pid(self, command):
+        return self.process.pid if self.process else None
+
+
+def test_peak_and_series_with_the_daemon_container(sampler, tmp_path):
+    """The container's 100 MiB count, though not under the command."""
+    hold = "import time; x = b'x' * 100 * 2**20; time.sleep(0.5)"
+    series = tmp_path / "memory.csv"
+    with subprocess.Popen([sys.executable, "-c", hold]) as container:
+        peak = sampler.wait(started(["sleep", "0.3"], sampler), series, FoundContainer(container))
+    assert 100 * MIB <= peak <= 150 * MIB
+    with series.open() as f:
+        assert str(container.pid) in {r["pid"] for r in csv.DictReader(f)}
+
+
+def test_no_peak_if_the_daemon_container_is_not_found(sampler):
+    """Docker Desktop, or a container gone before it was found: `docker run`'s memory is not the tool's."""
+    command = started([sys.executable, "-c", "x = b'x' * 100 * 2**20; import time; time.sleep(0.3)"], sampler)
+    assert sampler.wait(command, container=FoundContainer(None)) is None
 
 
 def test_series_of_two_processes(sampler, tmp_path):
@@ -223,7 +268,7 @@ def test_memory_wrapper_is_left_out(sampler):
         time.sleep(0.1)  # exec'd
         status = dict(line.split(":", 1) for line in Path(f"/proc/{command[0]}/status").read_text().splitlines())
         own = max(int(status[key].split()[0]) for key in ("VmRSS", "VmHWM")) * 1024
-        assert memory.peak(memory.descendant_processes(child.pid)) == own
+        assert memory.peak(memory.command_processes(child.pid)) == own
     finally:
         child.kill()
         child.wait()

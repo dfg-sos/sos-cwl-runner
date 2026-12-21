@@ -143,4 +143,4 @@ rd release and, in place of the EO default probes, a stand-in
 - A probe has no time limit, and its input's format is not checked.
 - Big O shorthand (`rd:timeDemand: "O(n * d)"`); only the structured form.
 - Output sizes as demands, to chain estimates along a workflow.
-- The memory of jobs in containers of a Docker or Podman daemon: `peak_memory_bytes` is `null`.
+- The memory of jobs in containers of Docker Desktop (a VM): `peak_memory_bytes` is `null`.

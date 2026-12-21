@@ -6,6 +6,7 @@ import logging
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from cwltool.docker import DockerCommandLineJob
@@ -117,16 +118,6 @@ def memory_sampler():
         yield sampler
 
 
-def test_no_memory_samples_of_daemon_containers(memory_sampler):
-    """Their processes are not in the tree of the process cwltool starts (udocker's are)."""
-    ext = JobTraceExtension()
-    ext.memory_sampler = memory_sampler
-    assert ext.sampler(CommandLineJob.__new__(CommandLineJob)) is memory_sampler
-    assert ext.sampler(DockerCommandLineJob.__new__(DockerCommandLineJob)) is None
-    ext.user_space_docker = True
-    assert ext.sampler(DockerCommandLineJob.__new__(DockerCommandLineJob)) is memory_sampler
-
-
 def traced(job_class, tmp_path, memory_sampler):
     """A JobTrace of a job not built by cwltool."""
     job = job_class.__new__(job_class)
@@ -147,6 +138,21 @@ def test_cwltool_monitor_only_where_we_do_not_sample(tmp_path, caplog, memory_sa
     assert bool(monitored) is not sampled
     assert run.measured.exit_code == 0
     assert ("Max memory used" in caplog.text) is sampled  # the line cwltool's monitor logs
+
+
+@pytest.mark.parametrize(("cidfile_dir", "removed"), [(None, True), ("kept", False)])
+def test_daemon_container_cidfile_removed_as_by_cwltool(tmp_path, memory_sampler, cidfile_dir, removed):
+    """Where we sample, cwltool's monitor does not run: the job removes the cidfile, unless --cidfile-dir keeps it."""
+    run = traced(DockerCommandLineJob, tmp_path, memory_sampler)
+    cidfile = tmp_path / "c.cid"
+    cidfile.touch()  # created, no id yet: the command exits before
+
+    def execute(runtime, env, context, monitor):
+        monitor(subprocess.Popen([*memory_sampler.command_prefix, "true"]))
+
+    run._execute(execute, ["docker", "run", f"--cidfile={cidfile}"], {}, SimpleNamespace(cidfile_dir=cidfile_dir))
+    assert run.container.cidfile == cidfile
+    assert cidfile.exists() is not removed
 
 
 # ---------------------------------------------------------------- the jobs' logs
