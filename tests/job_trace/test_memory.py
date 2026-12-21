@@ -16,6 +16,7 @@ from sos_cwl.extensions.job_trace import memory
 from sos_cwl.extensions.job_trace.memory import MemorySampler
 
 MIB = 2**20
+PYTHON = Path(sys.executable).name[:15]  # the name of the processes it runs: of the path exec'd (python, python3)
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="memory is measured on Linux only")
 
 
@@ -94,7 +95,7 @@ def test_daemon_container_tree(sampler):
         child.wait()
         container.wait()
     assert sorted((p.name, p.ppid) for p in processes) == [
-        ("python3", container.pid),
+        (PYTHON, container.pid),
         ("sh", os.getpid()),
         ("sleep", child.pid),
     ]
@@ -139,7 +140,7 @@ def test_series_of_two_processes(sampler, tmp_path):
     summed = {}
     for r in rows:
         summed[r["t_ns"]] = summed.get(r["t_ns"], 0) + int(r["rss_bytes"])
-    assert len({r["pid"] for r in rows if r["name"] == "python3"}) == 2
+    assert len({r["pid"] for r in rows if r["name"] == PYTHON}) == 2
     assert 200 * MIB <= max(summed.values()) == peak
 
 
